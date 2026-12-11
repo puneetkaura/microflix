@@ -1,35 +1,70 @@
 {% extends "base.html" %}
 {% load static %}
 {% block css %}<link rel="stylesheet" href="{% static 'css/home.css' %}" />{% endblock css %}
-{% block javascript %}{% endblock javascript %}
+{% block javascript %}<script src="{% static 'js/catalog.js' %}" defer></script>{% endblock javascript %}
 {% block body %}
-  <main class="screen">
-    <header class="masthead">
-      <a class="wordmark" href="{% url 'home' %}">
-        <img src="{% static 'images/home/icon-192.png' %}" alt="" width="36" height="36" />
-        Microflix
-      </a>
+  <header class="masthead">
+    <a class="wordmark" href="{% url 'home' %}" aria-label="Microflix home">Microflix</a>
+    <nav aria-label="Library">
+      <a href="#browse" data-section="browse" aria-current="page">Browse</a>
+      <button type="button" data-section="saved" hidden>My List</button>
+    </nav>
+    <div class="utility">
+      <button type="button" id="toggle-search" aria-label="Search films" aria-expanded="false" aria-controls="search-panel" hidden><span class="glass" aria-hidden="true"></span></button>
       {% if user.is_authenticated %}
-        <a class="account" href="{% url 'users:detail' user.username %}">My profile</a>
+        <a href="{% url 'users:detail' user.username %}">Profile</a>
       {% else %}
-        <a class="account" href="{% url 'account_login' %}">Sign in</a>
+        <a href="{% url 'account_login' %}">Sign in</a>
       {% endif %}
-    </header>
-    <article class="feature" aria-labelledby="feature-title">
-      <img class="still" src="{% static 'images/home/earthrise.jpg' %}" alt="A blue Earth rising over the grey lunar horizon" width="1280" height="1280" fetchpriority="high" />
-      <div class="caption">
-        <p class="credit">Apollo 8 <span aria-hidden="true">/</span> NASA</p>
-        <h1 id="feature-title">Earthrise</h1>
-        <a class="view" href="{% static 'images/home/earthrise.jpg' %}">View full frame <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main id="browse">
+    <div id="search-panel" hidden>
+      <label for="query">Search the catalog</label>
+      <input id="query" type="search" placeholder="Film title or genre" autocomplete="off" />
+    </div>
+    <article class="hero">
+      <picture>
+        <source media="(max-width: 600px)" srcset="{% static featured.cover %}" />
+        <img src="{% static 'images/films/spring-wide.webp' %}" width="1920" height="720" alt="" fetchpriority="high" />
+      </picture>
+      <div class="hero-copy">
+        <p class="feature-label"><span></span> Featured film</p>
+        <h1>{{ featured.title }}</h1>
+        <p class="metadata">{{ featured.year }} <i></i> {{ featured.genre }} <i></i> {{ featured.minutes }} min</p>
+        <p class="synopsis">A shepherd girl and her dog venture into an ancient forest to wake the world from winter.</p>
+        <div class="actions">
+          <a class="play" href="{{ featured.stream }}" data-play="{{ featured.slug }}"><span class="triangle" aria-hidden="true"></span> Play</a>
+          <button class="save" data-save="{{ featured.slug }}" aria-pressed="false" type="button" hidden>+ My List</button>
+        </div>
       </div>
     </article>
-    <footer>
-      <p>Microflix <span>/</span> Stripe hackathon</p>
-      <details class="install">
-        <summary>Add to Home Screen</summary>
-        <p>On iPhone, open Safari’s Share menu and choose <strong>Add to Home Screen</strong>.
-          On Android, open Chrome’s menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
-      </details>
-    </footer>
+    <div class="library">
+      <h1 id="view-title" hidden></h1>
+      {% for heading, films in collections %}
+        <section class="shelf" aria-labelledby="shelf-{{ forloop.counter }}">
+          <h2 id="shelf-{{ forloop.counter }}">{{ heading }}</h2>
+          <div class="rail">
+            {% for film in films %}
+              <a class="card" href="{{ film.stream }}" data-play="{{ film.slug }}" data-title="{{ film.title }}" data-genre="{{ film.genre }}" data-year="{{ film.year }}" data-minutes="{{ film.minutes }}">
+                <div class="art"><img src="{% static film.cover %}" alt="" loading="lazy" width="640" height="360" /><span class="card-play" aria-hidden="true">▶</span></div>
+                <h3>{{ film.title }}</h3>
+                <p>{{ film.genre }} <i></i> {{ film.minutes }} min</p>
+              </a>
+            {% endfor %}
+          </div>
+        </section>
+      {% endfor %}
+      <p id="empty-state" role="status" hidden></p>
+    </div>
   </main>
+  <footer><p>Films and artwork by <a href="https://studio.blender.org/films/">Blender Studio and the Blender Foundation</a>.</p>
+    <details class="install"><summary>Add to Home Screen</summary><p>On iPhone, open Share in Safari. On Android, open Chrome’s menu. Choose <strong>Add to Home Screen</strong> or <strong>Install app</strong>.</p></details>
+  </footer>
+  <dialog id="player" aria-labelledby="player-title">
+    <div class="player-head"><h2 id="player-title"></h2><button type="button" class="close" aria-label="Close player">×</button></div>
+    <video controls playsinline preload="none"></video>
+    <div class="player-foot"><p id="player-meta"></p><button type="button" class="save" id="player-save"></button></div>
+    <p class="watch-error" id="watch-error" hidden>Playback is unavailable. <a id="studio-link" href="https://studio.blender.org/films/">Watch on Blender Studio</a></p>
+  </dialog>
 {% endblock body %}

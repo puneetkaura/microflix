@@ -6,13 +6,11 @@ from django.urls import path
 from django.views import defaults as default_views
 from django.views.generic import TemplateView
 
+from microflix import catalog
+
 urlpatterns = [
-    path("", TemplateView.as_view(template_name="pages/home.html"), name="home"),
-    path(
-        "manifest.webmanifest",
-        TemplateView.as_view(template_name="manifest.webmanifest", content_type="application/manifest+json"),
-        name="web_manifest",
-    ),
+    path("", catalog.home, name="home"),
+    path("manifest.webmanifest", catalog.manifest, name="web_manifest"),
     path(
         "about/",
         TemplateView.as_view(template_name="pages/about.html"),
