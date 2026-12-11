@@ -46,6 +46,17 @@
   letter-spacing: -.072em;
   font-weight: 750;
 }
+.crossed-sub { position: relative; display: inline-block; white-space: nowrap; }
+.crossed-sub::after {
+  content: "";
+  position: absolute;
+  inset: 52% -.025em auto;
+  height: .055em;
+  background: var(--color-primary);
+  border-radius: 1em;
+  transform: rotate(-5deg);
+  pointer-events: none;
+}
 .intro { margin-top: 1.25rem; max-width: 37ch; font-size: clamp(1rem, 1.4vw, 1.23rem); }
 .entry { margin-top: clamp(1.75rem, 4vh, 3rem); max-width: 33rem; }
 

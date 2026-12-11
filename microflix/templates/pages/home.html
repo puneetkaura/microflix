@@ -10,8 +10,8 @@
 {% endblock backdrop %}
 {% block viewer_content %}
     <main class="welcome" aria-labelledby="headline">
-      <h1 id="headline">Pay only for the<br />seconds you watch.</h1>
-      <p class="intro">Each film has its own rate. Watch a scene or stay for the credits. No subscription required.</p>
+      <h1 id="headline">Microflix.<br />Kill the <span class="crossed-sub">video sub</span>.</h1>
+      <p class="intro">Each movie has its own rate. Billed by the second. Zero subscriptions.</p>
       <form class="entry" method="post" action="{% url 'home' %}">
         {% csrf_token %}
         {% if pending %}
