@@ -1,0 +1,4 @@
+<div class="receipt-row">
+  <div><strong>${{ item.dollars|floatformat:2 }}</strong><time datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|date:"M j, Y · H:i T" }}</time></div>
+  <span class="receipt-status" data-state="{{ item.status }}">{{ item.get_status_display }}</span>
+</div>

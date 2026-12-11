@@ -19,11 +19,15 @@
           </ol>
         </figure>
         <p class="arch-note">Docker Compose runs Nginx and Django. PostgreSQL stores viewer accounts, sign-in challenges and top-ups.</p>
-        <dl class="arch-services">
-          <div><dt>Resend</dt><dd>Delivers the email code that viewers enter to sign in.</dd></div>
-          <div><dt>Stripe Checkout</dt><dd>Accepts $10 or $15 test top-ups inside Microflix. Django confirms payment and adds it to the viewer’s balance once.</dd></div>
-          <div><dt>Mux Player</dt><dd>Django checks the balance and signs playback access. Mux streams the film to the browser. Watching currently costs $0.</dd></div>
-        </dl>
+        <figure aria-labelledby="service-flows">
+          <figcaption id="service-flows">How sign-in, funding and playback work</figcaption>
+          <dl class="arch-services">
+            <div><dt>Sign-in code</dt><dd>Django <span aria-label="to">→</span> Resend <span aria-label="to">→</span> viewer’s inbox</dd></div>
+            <div><dt>Payment confirmation</dt><dd>Stripe <span aria-label="to">→</span> Django <span aria-label="to">→</span> viewer’s balance in PostgreSQL</dd></div>
+            <div><dt>Video stream</dt><dd>Mux <span aria-label="to">→</span> viewer’s browser</dd></div>
+          </dl>
+        </figure>
+        <p class="arch-note">Checkout handles $10 or $15 test top-ups. Django signs playback access after checking the balance. Mux delivers the film directly.</p>
       </section>
 
       <section class="arch-planned" aria-labelledby="billing-title">

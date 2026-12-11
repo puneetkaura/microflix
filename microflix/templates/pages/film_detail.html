@@ -11,16 +11,15 @@
         <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
       </a>
     </div>
-    <div class="screen" id="screen">
+    <p class="film-meta">{{ film.seconds }} seconds <span>·</span> Free demo</p>
+    <p class="demo-note">Test funds unlock this film. Watching won’t reduce your balance.</p>
+    <div class="screen" id="screen" data-player-url="{{ player_src|default:'' }}">
+      <img class="film-cover" src="{% static 'images/films/dummy-movie-1.jpg' %}" alt="" />
+      <button type="button" class="play-overlay btn btn-primary rounded-full" data-play {% if player_src %}hidden{% endif %}>Play {{ film.title }}</button>
       {% if player_src %}
-        <iframe src="{{ player_src }}" title="{{ film.title }}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>
-      {% else %}
-        <img class="film-cover" src="{% static 'images/films/dummy-movie-1.jpg' %}" alt="" />
-        <button type="button" class="play-overlay btn btn-primary rounded-full" data-play aria-label="Play {{ film.title }}">▶ Play</button>
+        <noscript><iframe src="{{ player_src }}" title="{{ film.title }}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe></noscript>
       {% endif %}
     </div>
-    <p class="film-meta">{{ film.seconds }} seconds <span>·</span> {{ film.cents_per_second }}¢ per second</p>
-    <p class="demo-note">Playback is free during this sandbox demo. A positive balance unlocks the film.</p>
     <form id="playback" action="{% url 'playback' %}" method="post">{% csrf_token %}</form>
     <p role="status" id="play-status"></p>
     {% include "pages/topup_dialog.html" %}

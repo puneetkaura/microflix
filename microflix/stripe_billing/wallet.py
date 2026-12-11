@@ -80,7 +80,10 @@ def profile(request):
     context.update(
         name_form=form,
         saved=request.GET.get("saved") == "1",
-        recent=request.user.top_ups.all()[:8],
+        recent=request.user.top_ups.filter(status=TopUp.Status.PAID).order_by(
+            "-paid_at",
+        )[:8],
+        attempts=request.user.top_ups.exclude(status=TopUp.Status.PAID)[:8],
     )
     return render(request, "pages/profile.html", context)
 
@@ -131,7 +134,8 @@ def checkout_start(request):
             status=TopUp.Status.OPEN,
         ).update(status=TopUp.Status.FAILED)
         return JsonResponse(
-            {"error": "Checkout could not open. Please try again."}, status=503,
+            {"error": "Checkout could not open. Please try again."},
+            status=503,
         )
     return embedded_response(row, session)
 
@@ -176,7 +180,8 @@ def checkout_cancel(request, pk):
             )
     except stripe.StripeError, ImproperlyConfigured:
         return JsonResponse(
-            {"error": "Could not close checkout. Try again."}, status=503,
+            {"error": "Could not close checkout. Try again."},
+            status=503,
         )
     return JsonResponse({"check": reverse("checkout_return", args=[pk])})
 

@@ -50,6 +50,7 @@
 .entry { margin-top: clamp(1.75rem, 4vh, 3rem); max-width: 33rem; }
 
 .entry label { display: block; margin-bottom: .5rem; font-size: .94rem; font-weight: 650; }
+.fields { flex-direction: row; }
 .fields .input { height: 3.25rem; font-size: 1rem; background: #19191ef2; }
 .fields .input::placeholder { color: #b8b8be; }
 .fields .primary { min-height: 3.25rem; font-size: 1rem; }
@@ -82,6 +83,7 @@
   .welcome { align-self: end; padding-top: clamp(5rem, 21svh, 11rem); padding-bottom: 2rem; }
   .welcome h1 { font-size: clamp(2.65rem, 9.5vw, 4rem); }
   .intro { font-size: 1rem; margin-top: .9rem; }
+  .fields { flex-direction: column; }
   .fields .input { flex: none; }
   .entry { margin-top: 1.5rem; }
   footer { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
@@ -197,3 +199,12 @@
   .arch-flow li + li::before { content: '↓'; left: 0; width: 100%; top: -1.4rem; line-height: 1.3rem; }
   .arch-services > div { grid-template-columns: 1fr; gap: .1rem; }
 }
+
+.screen > iframe { position: absolute; inset: 0; height: 100%; }
+.screen > iframe[aria-hidden="true"] { visibility: hidden; }
+.screen .play-overlay[hidden] { display: none; }
+.screen:has(noscript iframe) > .film-cover { display: none; }
+.payment-attempts { margin-top: 1rem; color: var(--quiet); }
+.payment-attempts summary { padding-block: .75rem; cursor: pointer; }
+.arch-services dd { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.arch-services dd span { color: var(--color-primary); }

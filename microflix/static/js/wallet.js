@@ -20,34 +20,73 @@ function hideSheet() {
     { duration: 120, easing: "ease-in" }).finished.then(close, close);
 }
 
-async function play() {
+function connectPlayer(screen, url) {
+  const player = document.createElement("iframe");
+  player.title = document.querySelector(".film-page h1").textContent;
+  player.allow = "autoplay; fullscreen; picture-in-picture; encrypted-media";
+  player.allowFullscreen = true;
+  player.setAttribute("aria-hidden", "true");
+  player.src = url;
+
+  // A cross-origin iframe can fire load even when its document failed to load.
+  // Mux emits the player.js ready message once its controls are available.
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      window.removeEventListener("message", ready);
+      player.remove();
+      reject(new Error("Player timed out"));
+    }, 15000);
+    function ready(event) {
+      if (event.origin !== "https://player.mux.com" || event.source !== player.contentWindow) return;
+      let signal = event.data;
+      if (typeof signal === "string") {
+        try { signal = JSON.parse(signal); } catch { return; }
+      }
+      if (signal?.context !== "player.js" || signal.event !== "ready") return;
+      clearTimeout(timeout);
+      window.removeEventListener("message", ready);
+      player.removeAttribute("aria-hidden");
+      resolve(player);
+    }
+    window.addEventListener("message", ready);
+    screen.append(player);
+  });
+}
+
+async function play(initialUrl) {
   if (!playForm || openingPlayer) return;
   openingPlayer = true;
+  const screen = document.querySelector("#screen");
+  const trigger = screen.querySelector("[data-play]");
   const feedback = document.querySelector("#play-status");
+  trigger.hidden = true;
   feedback.textContent = "Opening the player…";
   try {
-    const response = await fetch(playForm.action, { method: "POST", body: new FormData(playForm) });
-    if (response.redirected) { location.assign(response.url); return; }
-    if (response.status === 402) {
-      feedback.textContent = "";
-      if (sheet.dataset.state) location.assign("?fund=1");
-      else showSheet();
-      return;
+    let url = initialUrl;
+    if (!url) {
+      const response = await fetch(playForm.action, {
+        method: "POST", body: new FormData(playForm), signal: AbortSignal.timeout(15000)
+      });
+      if (response.redirected) { location.assign(response.url); return; }
+      if (response.status === 402) {
+        trigger.hidden = false;
+        feedback.textContent = "";
+        if (sheet.dataset.state) location.assign("?fund=1");
+        else showSheet();
+        return;
+      }
+      if (!response.ok) throw new Error();
+      ({ url } = await response.json());
     }
-    if (!response.ok) throw new Error();
-    const { url } = await response.json();
-    const player = document.createElement("iframe");
-    player.title = document.querySelector(".film-page h1").textContent;
-    player.allow = "autoplay; fullscreen; picture-in-picture; encrypted-media";
-    player.allowFullscreen = true;
-    player.src = url;
-    document.querySelector("#screen").replaceChildren(player);
+    if (sheet.open) hideSheet();
+    const player = await connectPlayer(screen, url);
     feedback.textContent = "";
-    if (sheet.open) hideSheet();
-    player.focus();
+    if (!initialUrl) player.focus();
   } catch {
-    if (sheet.open) hideSheet();
-    feedback.textContent = "The player couldn’t open. Your balance is safe. Tap Play to try again.";
+    if (sheet.open && !sheet.dataset.closing) hideSheet();
+    feedback.textContent = "The film couldn’t load. Check your connection and try again.";
+    trigger.textContent = "Retry player";
+    trigger.hidden = false;
   } finally {
     openingPlayer = false;
   }
@@ -102,12 +141,19 @@ async function showResult(url) {
   const next = page.querySelector("#funds");
   if (!next?.dataset.state) throw new Error();
   if (previous !== sheet || !sheet.open || sheet.dataset.closing) return;
+  if (sheet.dataset.state === next.dataset.state) return;
   disposeCheckout();
   session = undefined;
-  sheet.replaceWith(next);
-  sheet = next;
-  watchSheet();
-  showSheet();
+  sheet.dataset.state = next.dataset.state;
+  sheet.replaceChildren(...next.children);
+  const heading = sheet.querySelector("#fund-title");
+  heading.tabIndex = -1;
+  const description = heading.nextElementSibling;
+  if (description?.matches("p")) {
+    description.id = "fund-result-description";
+    heading.setAttribute("aria-describedby", description.id);
+  }
+  heading.focus();
   const total = page.querySelector("[data-balance]").textContent;
   document.querySelectorAll("[data-balance]").forEach(element => {
     element.textContent = total;
@@ -245,3 +291,6 @@ if (sheet.dataset.state === "pending") polling = setTimeout(() => refreshPayment
 if (sheet.dataset.state === "paid") {
   document.querySelectorAll("[data-balance]").forEach(el => el.classList.add("fresh-balance"));
 }
+
+const initialPlayerUrl = document.querySelector("#screen")?.dataset.playerUrl;
+if (initialPlayerUrl) play(initialPlayerUrl);
