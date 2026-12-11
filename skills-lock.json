@@ -1,0 +1,54 @@
+{
+  "skills": {
+    "agent-email-inbox": {
+      "commit": "5ac4f42e1b50a6f507c77195c36c1cbde0484725",
+      "computedHash": "61157a1f3781aca3614c1ff7777545b5a4e4cf8bec50d951d791b40796e902d0",
+      "skillPath": "skills/agent-email-inbox/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    },
+    "email-best-practices": {
+      "commit": "5ac4f42e1b50a6f507c77195c36c1cbde0484725",
+      "computedHash": "9618340453f52b03987949227de251a953af1d47bf505975fce1f55032fb3451",
+      "skillPath": "skills/email-best-practices/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    },
+    "react-email": {
+      "commit": "5ac4f42e1b50a6f507c77195c36c1cbde0484725",
+      "computedHash": "51cb2479b8c98641bfd1e69e2260f53f5fad251ed2d8e7a0c3138e8899b3d4b3",
+      "skillPath": "skills/react-email/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    },
+    "resend": {
+      "commit": "5ac4f42e1b50a6f507c77195c36c1cbde0484725",
+      "computedHash": "ee35dbcef6360f260ed46d15d1a105de966b256d687bdb024b0e168d94fa0532",
+      "skillPath": "skills/resend/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    },
+    "resend-cli": {
+      "commit": "5ac4f42e1b50a6f507c77195c36c1cbde0484725",
+      "computedHash": "0dea0e783cbfafa6fa1d427dc29875d7255d30df4a3177e281121a8e0890058f",
+      "skillPath": "skills/resend-cli/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    },
+    "stripe-best-practices": {
+      "computedHash": "45e3a105cdd7a36e1a158dd5d68a55a55112cdd6c2e2fefe3877feb11bfda1db",
+      "source": "docs.stripe.com",
+      "sourceType": "well-known",
+      "sourceUrl": "https://docs.stripe.com",
+      "wellKnownDigest": "sha256:aa201befa212e4f9d14f7be15e07d5a1472ec66989a409f07be2c6a37c19f37e"
+    },
+    "stripe-implementation-planner": {
+      "computedHash": "78a73742ae5e09540bfdeede9a86affc302008023f534e57ca8814ff445d6628",
+      "source": "docs.stripe.com",
+      "sourceType": "well-known",
+      "sourceUrl": "https://docs.stripe.com",
+      "wellKnownDigest": "sha256:146631c649f81d4cf0cc942fb1c3b85dca2d4cc395ee013a542352d1d66f3ebe"
+    }
+  },
+  "version": 2
+}

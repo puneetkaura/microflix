@@ -1,0 +1,39 @@
+volumes:
+  microflix_local_postgres_data: {}
+  microflix_local_postgres_data_backups: {}
+  
+
+services:
+  django:
+    build:
+      context: .
+      dockerfile: ./compose/local/django/Dockerfile
+    image: microflix_local_django
+    container_name: microflix_local_django
+    environment:
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+    depends_on:
+      - postgres
+    volumes:
+      - .:/app:z
+    env_file:
+      - path: ./.envs/.local/.django
+        required: false
+      - path: ./.envs/.local/.postgres
+        required: false
+    ports:
+      - '8000:8000'
+    command: /start
+
+  postgres:
+    build:
+      context: .
+      dockerfile: ./compose/production/postgres/Dockerfile
+    image: microflix_production_postgres
+    container_name: microflix_local_postgres
+    volumes:
+      - microflix_local_postgres_data:/var/lib/postgresql/18/docker
+      - microflix_local_postgres_data_backups:/backups
+    env_file:
+      - path: ./.envs/.local/.postgres
+        required: false

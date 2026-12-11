@@ -1,0 +1,11 @@
+[Unit]
+Description=Renew Microflix TLS certificates
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/apps/microflix
+ExecStart=/usr/bin/docker compose -f docker-compose.production.yml run --rm certbot renew --non-interactive
+ExecStart=/usr/bin/docker compose -f docker-compose.production.yml exec -T nginx nginx -t
+ExecStart=/usr/bin/docker compose -f docker-compose.production.yml exec -T nginx nginx -s reload

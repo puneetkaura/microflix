@@ -1,0 +1,74 @@
+name: microflix
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  django:
+    build:
+      context: .
+      dockerfile: compose/production/django/Dockerfile
+    image: microflix_production_django
+    init: true
+    restart: unless-stopped
+    cpus: 2.0
+    mem_limit: 4g
+    logging: *logging
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      DJANGO_ALLOWED_HOSTS: microflix.site
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+    env_file:
+      - .envs/.production/.django
+      - .envs/.production/.postgres
+    volumes:
+      - production_django_media:/app/microflix/media
+    command: /start
+
+  nginx:
+    build:
+      context: .
+      dockerfile: compose/production/nginx/Dockerfile
+    image: microflix_production_nginx
+    restart: unless-stopped
+    cpus: 0.2
+    mem_limit: 256m
+    logging: *logging
+    depends_on:
+      - django
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - production_django_media:/usr/share/nginx/media:ro
+      - certificates:/etc/letsencrypt:ro
+      - acme:/var/www/certbot:ro
+
+  certbot:
+    image: certbot/certbot:v5.8.0
+    profiles: [tls]
+    cpus: 0.1
+    mem_limit: 128m
+    logging: *logging
+    volumes:
+      - certificates:/etc/letsencrypt
+      - type: volume
+        source: acme_account
+        target: /etc/letsencrypt/accounts
+        read_only: true
+        volume:
+          subpath: accounts
+      - acme:/var/www/certbot
+    command: [--version]
+
+volumes:
+  production_django_media:
+  certificates:
+  acme:
+  acme_account:
+    external: true
+    name: fomo-res_certificates

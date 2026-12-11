@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load static %}
+{% block css %}<link rel="stylesheet" href="{% static 'css/home.css' %}" />{% endblock css %}
+{% block javascript %}{% endblock javascript %}
+{% block body %}
+  <main class="screen">
+    <header class="masthead">
+      <a class="wordmark" href="{% url 'home' %}">
+        <img src="{% static 'images/home/icon-192.png' %}" alt="" width="36" height="36" />
+        Microflix
+      </a>
+      {% if user.is_authenticated %}
+        <a class="account" href="{% url 'users:detail' user.username %}">My profile</a>
+      {% else %}
+        <a class="account" href="{% url 'account_login' %}">Sign in</a>
+      {% endif %}
+    </header>
+    <article class="feature" aria-labelledby="feature-title">
+      <img class="still" src="{% static 'images/home/earthrise.jpg' %}" alt="A blue Earth rising over the grey lunar horizon" width="1280" height="1280" fetchpriority="high" />
+      <div class="caption">
+        <p class="credit">Apollo 8 <span aria-hidden="true">/</span> NASA</p>
+        <h1 id="feature-title">Earthrise</h1>
+        <a class="view" href="{% static 'images/home/earthrise.jpg' %}">View full frame <span aria-hidden="true">↗</span></a>
+      </div>
+    </article>
+    <footer>
+      <p>Microflix <span>/</span> Stripe hackathon</p>
+      <details class="install">
+        <summary>Add to Home Screen</summary>
+        <p>On iPhone, open Safari’s Share menu and choose <strong>Add to Home Screen</strong>.
+          On Android, open Chrome’s menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+      </details>
+    </footer>
+  </main>
+{% endblock body %}

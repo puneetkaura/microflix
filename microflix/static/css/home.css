@@ -1,0 +1,44 @@
+:root {
+  color-scheme: dark;
+  --paper: #e9edff;
+  --ink: #141828;
+  --ice: #c1cdff;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+a, summary { color: inherit; }
+a:focus-visible, summary:focus-visible { outline: 3px solid #75d8ff; outline-offset: 4px; }
+.screen {
+  width: min(100%, 80rem);
+  margin: auto;
+  padding: max(12px, env(safe-area-inset-top)) max(clamp(16px, 4vw, 64px), env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(clamp(16px, 4vw, 64px), env(safe-area-inset-left));
+}
+.masthead, footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.masthead { padding-block: .4rem 1rem; }
+.wordmark, .account, .view, summary { min-height: 44px; display: inline-flex; align-items: center; }
+.wordmark { gap: .55rem; text-decoration: none; font-size: 1.6rem; font-weight: 750; letter-spacing: -.06em; }
+.account { padding-inline: .55rem; text-underline-offset: .3em; }
+.feature { position: relative; overflow: hidden; background: #000; border-radius: 5px; isolation: isolate; }
+.still { display: block; width: 100%; height: clamp(29rem, 69svh, 47rem); object-fit: cover; object-position: 50% 62%; }
+.caption {
+  position: absolute; inset: auto 0 0; padding: clamp(1.35rem, 4vw, 3.8rem);
+  background: linear-gradient(transparent, rgb(0 0 0 / 77%));
+}
+.credit { margin: 0; font-size: .93rem; font-weight: 600; }
+.credit span, footer span { margin-inline: .3em; }
+h1 { font-family: Georgia, serif; font-weight: 400; font-size: clamp(4rem, 10vw, 8rem); line-height: 1.05; letter-spacing: -.07em; margin: .1em 0 .22em; }
+.view { gap: 1.3rem; padding: .75rem 1.1rem; border-radius: 2rem; background: var(--ice); color: var(--ink); font-weight: 650; text-decoration: none; }
+footer { align-items: baseline; padding-block: .75rem; color: #ccd0e0; font-size: .9rem; }
+.install { max-width: 24rem; }
+summary { cursor: pointer; color: var(--paper); text-decoration: underline; text-underline-offset: .25em; }
+.install p { line-height: 1.5; }
+@media (max-width: 40rem) {
+  .still { height: clamp(22rem, 68svh, 38rem); }
+  footer { flex-direction: column; gap: 0; }
+  footer > p { margin: .7rem 0 0; }
+}
+@media (display-mode: standalone) { .install { display: none; } }
