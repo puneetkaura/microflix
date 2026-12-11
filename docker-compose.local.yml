@@ -11,6 +11,8 @@ services:
     image: microflix_local_django
     container_name: microflix_local_django
     environment:
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      METRONOME_WEBHOOK_SECRET: ${METRONOME_WEBHOOK_SECRET:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
     depends_on:
       - postgres

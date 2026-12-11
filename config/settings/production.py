@@ -88,11 +88,8 @@ INSTALLED_APPS += ["anymail"]
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 ANYMAIL = {}
 if resend_key := env("RESEND_API_KEY", default=""):
-    EMAIL_HOST = "smtp.resend.com"
-    EMAIL_PORT = 587
-    EMAIL_USE_TLS = True
-    EMAIL_HOST_USER = "resend"
-    EMAIL_HOST_PASSWORD = resend_key
+    EMAIL_BACKEND = "anymail.backends.resend.EmailBackend"
+    ANYMAIL["RESEND_API_KEY"] = resend_key
 
 
 # LOGGING

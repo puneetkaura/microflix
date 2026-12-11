@@ -20,6 +20,8 @@ services:
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.production
       DJANGO_ALLOWED_HOSTS: microflix.site
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      METRONOME_WEBHOOK_SECRET: ${METRONOME_WEBHOOK_SECRET:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
     env_file:

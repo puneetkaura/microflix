@@ -1,70 +1,41 @@
-{% extends "base.html" %}
+{% extends "pages/viewer_base.html" %}
 {% load static %}
-{% block css %}<link rel="stylesheet" href="{% static 'css/home.css' %}" />{% endblock css %}
-{% block javascript %}<script src="{% static 'js/catalog.js' %}" defer></script>{% endblock javascript %}
-{% block body %}
-  <header class="masthead">
-    <a class="wordmark" href="{% url 'home' %}" aria-label="Microflix home">Microflix</a>
-    <nav aria-label="Library">
-      <a href="#browse" data-section="browse" aria-current="page">Browse</a>
-      <button type="button" data-section="saved" hidden>My List</button>
-    </nav>
-    <div class="utility">
-      <button type="button" id="toggle-search" aria-label="Search films" aria-expanded="false" aria-controls="search-panel" hidden><span class="glass" aria-hidden="true"></span></button>
-      {% if user.is_authenticated %}
-        <a href="{% url 'users:detail' user.username %}">Profile</a>
-      {% else %}
-        <a href="{% url 'account_login' %}">Sign in</a>
-      {% endif %}
-    </div>
-  </header>
-  <main id="browse">
-    <div id="search-panel" hidden>
-      <label for="query">Search the catalog</label>
-      <input id="query" type="search" placeholder="Film title or genre" autocomplete="off" />
-    </div>
-    <article class="hero">
-      <picture>
-        <source media="(max-width: 600px)" srcset="{% static featured.cover %}" />
-        <img src="{% static 'images/films/spring-wide.webp' %}" width="1920" height="720" alt="" fetchpriority="high" />
-      </picture>
-      <div class="hero-copy">
-        <p class="feature-label"><span></span> Featured film</p>
-        <h1>{{ featured.title }}</h1>
-        <p class="metadata">{{ featured.year }} <i></i> {{ featured.genre }} <i></i> {{ featured.minutes }} min</p>
-        <p class="synopsis">A shepherd girl and her dog venture into an ancient forest to wake the world from winter.</p>
-        <div class="actions">
-          <a class="play" href="{{ featured.stream }}" data-play="{{ featured.slug }}"><span class="triangle" aria-hidden="true"></span> Play</a>
-          <button class="save" data-save="{{ featured.slug }}" aria-pressed="false" type="button" hidden>+ My List</button>
-        </div>
-      </div>
-    </article>
-    <div class="library">
-      <h1 id="view-title" hidden></h1>
-      {% for heading, films in collections %}
-        <section class="shelf" aria-labelledby="shelf-{{ forloop.counter }}">
-          <h2 id="shelf-{{ forloop.counter }}">{{ heading }}</h2>
-          <div class="rail">
-            {% for film in films %}
-              <a class="card" href="{{ film.stream }}" data-play="{{ film.slug }}" data-title="{{ film.title }}" data-genre="{{ film.genre }}" data-year="{{ film.year }}" data-minutes="{{ film.minutes }}">
-                <div class="art"><img src="{% static film.cover %}" alt="" loading="lazy" width="640" height="360" /><span class="card-play" aria-hidden="true">▶</span></div>
-                <h3>{{ film.title }}</h3>
-                <p>{{ film.genre }} <i></i> {{ film.minutes }} min</p>
-              </a>
-            {% endfor %}
+{% block javascript %}<script defer src="{% static 'js/viewer-login.js' %}"></script>{% endblock javascript %}
+{% block surface %}entrance{% endblock surface %}
+{% block backdrop %}
+    <picture class="still" aria-hidden="true">
+      <source media="(max-width: 680px)" srcset="{% static 'images/films/spring.webp' %}" />
+      <img src="{% static 'images/films/spring-wide.webp' %}" alt="" fetchpriority="high" />
+    </picture>
+{% endblock backdrop %}
+{% block viewer_content %}
+    <main class="welcome" aria-labelledby="headline">
+      <h1 id="headline">Get hooked.<br />Pay by the second.</h1>
+      <p class="intro">Every film has its own rate. You only pay for the seconds you watch.</p>
+      <form class="entry" method="post" action="{% url 'home' %}">
+        {% csrf_token %}
+        {% if pending %}
+          <label for="code">Enter your 4-digit code</label>
+          <p class="address" id="sent">Sent to {{ email }}</p>
+          <div class="fields flex flex-col gap-2 sm:flex-row">
+            <input class="input input-lg w-full min-w-0 flex-1" id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" required autofocus aria-describedby="sent{% if error %} error{% endif %}" />
+            <button class="primary btn btn-primary btn-lg rounded-full px-6" name="action" value="verify">Log in</button>
           </div>
-        </section>
-      {% endfor %}
-      <p id="empty-state" role="status" hidden></p>
-    </div>
-  </main>
-  <footer><p>Films and artwork by <a href="https://studio.blender.org/films/">Blender Studio and the Blender Foundation</a>.</p>
-    <details class="install"><summary>Add to Home Screen</summary><p>On iPhone, open Share in Safari. On Android, open Chrome’s menu. Choose <strong>Add to Home Screen</strong> or <strong>Install app</strong>.</p></details>
-  </footer>
-  <dialog id="player" aria-labelledby="player-title">
-    <div class="player-head"><h2 id="player-title"></h2><button type="button" class="close" aria-label="Close player">×</button></div>
-    <video controls playsinline preload="none"></video>
-    <div class="player-foot"><p id="player-meta"></p><button type="button" class="save" id="player-save"></button></div>
-    <p class="watch-error" id="watch-error" hidden>Playback is unavailable. <a id="studio-link" href="https://studio.blender.org/films/">Watch on Blender Studio</a></p>
-  </dialog>
-{% endblock body %}
+        {% else %}
+          <label for="email">Email address</label>
+          <div class="fields flex flex-col gap-2 sm:flex-row">
+            <input class="input input-lg w-full min-w-0 flex-1" id="email" name="email" type="email" value="{{ email }}" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required {% if error %}aria-describedby="error"{% endif %} />
+            <button class="primary btn btn-primary btn-lg rounded-full px-6" name="action" value="send">Log in with email</button>
+          </div>
+        {% endif %}
+        <p id="error" role="alert" {% if not error %}hidden{% endif %}>{{ error }}</p>
+        {% if pending %}
+          <div class="secondary flex flex-wrap gap-1">
+            <button class="btn btn-ghost btn-sm rounded-full min-h-11" name="action" value="change" formnovalidate>Change email</button>
+            <button class="btn btn-ghost btn-sm rounded-full min-h-11" name="action" value="send" formnovalidate>Resend code</button>
+          </div>
+        {% endif %}
+      </form>
+    </main>
+    <footer>Film still from <a href="https://studio.blender.org/films/spring/">Spring · Blender Studio</a></footer>
+{% endblock viewer_content %}

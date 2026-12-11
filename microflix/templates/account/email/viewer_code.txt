@@ -1,0 +1,4 @@
+Your Microflix sign-in code is {{ code }}.
+
+Enter it on the Microflix homepage within 10 minutes.
+If you didn’t request this code, you can ignore this email.

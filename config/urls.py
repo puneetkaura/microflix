@@ -7,9 +7,15 @@ from django.views import defaults as default_views
 from django.views.generic import TemplateView
 
 from microflix import catalog
+from microflix.metronome.views import webhook as metronome_webhook
+from microflix.stripe_billing.views import webhook as stripe_webhook
 
 urlpatterns = [
     path("", catalog.home, name="home"),
+    path("webhooks/stripe/", stripe_webhook, name="stripe_webhook"),
+    path("webhooks/metronome/", metronome_webhook, name="metronome_webhook"),
+    path("browse/", catalog.browse, name="browse"),
+    path("logout/", catalog.sign_out, name="viewer_logout"),
     path("manifest.webmanifest", catalog.manifest, name="web_manifest"),
     path(
         "about/",

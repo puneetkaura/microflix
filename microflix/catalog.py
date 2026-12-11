@@ -1,97 +1,177 @@
-"""Demo collection of open films from Blender Studio and the Blender Foundation."""
+"""The Microflix demo entrance and signed-in directory."""
 
+from datetime import timedelta
+from secrets import token_hex
+from smtplib import SMTPException
+
+from allauth.core import ratelimit
+from anymail.exceptions import AnymailError
+from django import forms
+from django.contrib.auth import get_user_model
+from django.contrib.auth import login
+from django.contrib.auth import logout
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.hashers import make_password
+from django.core.mail import send_mail
 from django.db import transaction
+from django.shortcuts import redirect
 from django.shortcuts import render
+from django.template.loader import render_to_string
+from django.utils import timezone
+from django.utils.crypto import constant_time_compare
+from django.utils.crypto import salted_hmac
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_POST
 
-FILMS = (
-    {
-        "slug": "charge",
-        "title": "Charge",
-        "genre": "Sci-fi",
-        "year": 2022,
-        "minutes": 4,
-        "cover": "images/films/charge.webp",
-        "stream": "https://video.blender.org/object-storage/web_videos/70528f27-fd51-479f-8146-abb5a7a81fff-720.mp4",
-    },
-    {
-        "slug": "sintel",
-        "title": "Sintel",
-        "genre": "Fantasy",
-        "year": 2010,
-        "minutes": 15,
-        "cover": "images/films/sintel.webp",
-        "stream": "https://video.blender.org/object-storage/web_videos/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-720.mp4",
-    },
-    {
-        "slug": "cosmos-laundromat",
-        "title": "Cosmos Laundromat",
-        "genre": "Sci-fi",
-        "year": 2015,
-        "minutes": 12,
-        "cover": "images/films/cosmos-laundromat.webp",
-        "stream": "https://video.blender.org/object-storage/web_videos/f507dfdc-e73e-45a4-9778-d758cbe1ce96-720.mp4",
-    },
-    {
-        "slug": "elephants-dream",
-        "title": "Elephants Dream",
-        "genre": "Surreal",
-        "year": 2006,
-        "minutes": 11,
-        "cover": "images/films/elephants-dream.webp",
-        "stream": "https://video.blender.org/object-storage/web_videos/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-720.mp4",
-    },
-    {
-        "slug": "sprite-fright",
-        "title": "Sprite Fright",
-        "genre": "Dark comedy",
-        "year": 2021,
-        "minutes": 10,
-        "cover": "images/films/sprite-fright.webp",
-        "stream": "https://video.blender.org/object-storage/web_videos/a69d68a5-a0e0-4a80-9d66-49f093c97aaf-720.mp4",
-    },
-    {
-        "slug": "wing-it",
-        "title": "Wing It!",
-        "genre": "Comedy",
-        "year": 2023,
-        "minutes": 4,
-        "cover": "images/films/wing-it.webp",
-        "stream": "https://video.blender.org/object-storage/web_videos/1be4c93c-1fd2-498d-adc7-50126823033e-480.mp4",
-    },
-    {
-        "slug": "big-buck-bunny",
-        "title": "Big Buck Bunny",
-        "genre": "Comedy",
-        "year": 2008,
-        "minutes": 10,
-        "cover": "images/films/big-buck-bunny.webp",
-        "stream": "https://video.blender.org/object-storage/web_videos/bf1f3fb5-b119-4f9f-9930-8e20e892b898-720.mp4",
-    },
-    {
-        "slug": "spring",
-        "title": "Spring",
-        "genre": "Fantasy",
-        "year": 2019,
-        "minutes": 8,
-        "cover": "images/films/spring.webp",
-        "stream": "https://video.blender.org/object-storage/web_videos/3d95fb3d-c866-42c8-9db1-fe82f48ccb95-720.mp4",
-    },
-)
+from microflix.users.models import ViewerLoginChallenge
 
-FEATURED = FILMS[-1]
-COLLECTIONS = (
-    ("Other worlds", FILMS[:4]),
-    ("Animation spotlight", FILMS[4:]),
-)
+DEMO_CODE = "1234"
+CODE_LIFETIME = 600
+MAX_ATTEMPTS = 5
+FEATURED = {"title": "Dummy Movie 1", "seconds": 15, "cents_per_second": 1}
 
 
-@transaction.non_atomic_requests
+def _digest(challenge, code):
+    return salted_hmac(
+        "microflix.viewer-code",
+        f"{challenge.pk}:{code}",
+        algorithm="sha256",
+    ).hexdigest()
+
+
+def _send_code(request, email, previous):
+    try:
+        email = forms.EmailField(max_length=254).clean(email).lower()
+    except forms.ValidationError:
+        return "Enter an email address like you@example.com."
+    if not ratelimit.consume(request, action="request_login_code", key=email):
+        return "Please wait a minute before requesting another code."
+
+    challenge = ViewerLoginChallenge(
+        email=email,
+        expires_at=timezone.now() + timedelta(seconds=CODE_LIFETIME),
+    )
+    challenge.code_digest = _digest(challenge, DEMO_CODE)
+    try:
+        send_mail(
+            "Your Microflix sign-in code",
+            render_to_string("account/email/viewer_code.txt", {"code": DEMO_CODE}),
+            None,
+            [email],
+        )
+    except AnymailError, SMTPException, OSError:
+        return "We couldn't send the email. Check the address and try again."
+
+    ViewerLoginChallenge.objects.filter(expires_at__lte=timezone.now()).delete()
+    if previous:
+        previous.delete()
+    challenge.save()
+    request.session["viewer_challenge"] = str(challenge.pk)
+    return ""
+
+
+def _verify(request, challenge):
+    if timezone.now() >= challenge.expires_at:
+        challenge.delete()
+        return "Your code expired. Request a new one for the sequel."
+
+    submitted_digest = _digest(challenge, request.POST.get("code", ""))
+    if not constant_time_compare(challenge.code_digest, submitted_digest):
+        challenge.attempts += 1
+        if challenge.attempts >= MAX_ATTEMPTS:
+            challenge.delete()
+            return "Too many takes. Enter your email to get a fresh code."
+        challenge.save(update_fields=["attempts"])
+        return "That code is incorrect. Check the four digits and give it another take."
+
+    # A shared demo code cannot establish email ownership. Scope the demo user
+    # to this browser and leave its account email empty.
+    device = request.session.setdefault("viewer_device", token_hex(24))
+    identity = salted_hmac("microflix.demo", f"{device}/{challenge.email}").hexdigest()
+    viewer, _ = get_user_model().objects.get_or_create(
+        username=f"demo-{identity}",
+        defaults={"password": make_password(None)},
+    )
+    if (
+        viewer.is_staff
+        or viewer.is_superuser
+        or not viewer.is_active
+        or viewer.has_usable_password()
+    ):
+        challenge.delete()
+        return "This demo sign-in is unavailable."
+
+    challenge.delete()
+    request.session.pop("viewer_challenge", None)
+    login(request, viewer, backend="django.contrib.auth.backends.ModelBackend")
+    return ""
+
+
+def _pending_challenge(request):
+    pending_id = request.session.get("viewer_challenge")
+    if not pending_id:
+        return None
+    challenges = ViewerLoginChallenge.objects
+    if request.method == "POST":
+        # ATOMIC_REQUESTS holds this lock through consumption or resend.
+        challenges = challenges.select_for_update()
+    return challenges.filter(pk=pending_id).first()
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
 def home(request):
+    if request.user.is_authenticated:
+        return redirect("browse")
+
+    challenge = _pending_challenge(request)
+    email = challenge.email if challenge else ""
+    error = ""
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "change":
+            if challenge:
+                challenge.delete()
+            request.session.pop("viewer_challenge", None)
+            return redirect("home")
+        if action == "verify" and challenge:
+            error = _verify(request, challenge)
+            if not error:
+                return redirect("browse")
+        elif action == "send":
+            email = challenge.email if challenge else request.POST.get("email", "")
+            error = _send_code(request, email, challenge)
+            if not error:
+                return redirect("home")
+        else:
+            error = "Enter your email to request a code."
+
     return render(
         request,
         "pages/home.html",
-        {"featured": FEATURED, "collections": COLLECTIONS},
+        {
+            "pending": bool(challenge and challenge.pk),
+            "email": email,
+            "error": error,
+        },
     )
+
+
+@never_cache
+@login_required(login_url="home", redirect_field_name=None)
+def browse(request):
+    return render(request, "pages/browse.html", {"film": FEATURED})
+
+
+@never_cache
+@require_POST
+def sign_out(request):
+    device = request.session.get("viewer_device")
+    logout(request)
+    if device:
+        request.session["viewer_device"] = device
+    return redirect("home")
 
 
 @transaction.non_atomic_requests

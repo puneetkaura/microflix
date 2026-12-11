@@ -1,0 +1,97 @@
+@import "tailwindcss" source(none);
+@source "../microflix/templates/pages";
+@plugin "daisyui" {
+  themes: night;
+  include: theme, button, input, badge, card;
+}
+
+:root { background: #101012; }
+.viewer {
+  --canvas: #101012;
+  --quiet: #c5c6ca;
+  --gutter: clamp(1.25rem, 6vw, 7rem);
+  --color-base-100: var(--canvas);
+  --color-base-200: #1c1d20;
+  --color-base-300: #414046;
+  --color-base-content: #faf8f3;
+  --color-primary: #ffc786;
+  --color-primary-content: #271709;
+  --radius-field: .8rem;
+  --radius-box: 1.15rem;
+  min-height: 100svh;
+  background: var(--canvas);
+  color: var(--color-base-content);
+  color-scheme: dark;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+.viewer-bar, .welcome, .viewer footer, .directory {
+  padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+}
+.viewer-bar { padding-block: max(1.2rem, env(safe-area-inset-top)) 1.2rem; }
+.wordmark { font-weight: 900; font-size: clamp(1.65rem, 3vw, 2.3rem); letter-spacing: -.075em; }
+.viewer :focus-visible { outline: 3px solid #ffd396; outline-offset: 3px; }
+.entrance { position: relative; isolation: isolate; min-height: 100svh; display: grid; grid-template-rows: auto 1fr auto; }
+.still, .still::after, .still img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.still { z-index: -1; overflow: hidden; }
+.still img { object-fit: cover; object-position: 66% 44%; }
+.still::after {
+  content: "";
+  background: linear-gradient(90deg, rgba(10,12,14,.97) 1%, rgba(10,12,14,.84) 34%, rgba(10,12,14,.06) 82%),
+              linear-gradient(0deg, rgba(10,12,14,.8), transparent 32%);
+}
+.welcome { align-self: center; padding-block: clamp(3rem, 7vh, 8rem); }
+.welcome h1, .directory h1 {
+  font-size: clamp(3.4rem, 6.9vw, 7rem);
+  line-height: .98;
+  letter-spacing: -.072em;
+  font-weight: 750;
+}
+.intro { margin-top: 1.25rem; max-width: 37ch; font-size: clamp(1rem, 1.4vw, 1.23rem); }
+.entry { margin-top: clamp(1.75rem, 4vh, 3rem); max-width: 33rem; }
+
+.entry label { display: block; margin-bottom: .5rem; font-size: .94rem; font-weight: 650; }
+.fields .input { height: 3.25rem; font-size: 1rem; background: #19191ef2; }
+.fields .input::placeholder { color: #b8b8be; }
+.fields .primary { min-height: 3.25rem; font-size: 1rem; }
+.fields #code { letter-spacing: .35em; }
+.address { color: var(--quiet); font-size: .93rem; overflow-wrap: anywhere; margin-bottom: .7rem; }
+.secondary { margin-top: .4rem; }
+#error { margin-top: .75rem; color: #ffbdbd; }
+.fields .input[aria-invalid="true"] { border-color: #ffbdbd; }
+.viewer footer { font-size: .75rem; color: var(--quiet); padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+.viewer footer a { text-decoration: underline; text-underline-offset: .2em; }
+.directory { max-width: 85rem; padding-block: clamp(2rem, 6vw, 5rem); }
+.directory h1 { font-size: clamp(3.3rem, 6.8vw, 6rem); }
+.leader {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 16/9;
+  background: conic-gradient(from -38deg, #6e787a, #bcc1bb 43%, #909a98 91%, #6e787a);
+  color: #293436;
+}
+.leader::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 49.8%, #556465 50%, transparent 50.2%), linear-gradient(0deg, transparent 49.7%, #556465 50%, transparent 50.3%); }
+.leader span { display: grid; place-items: center; height: 81%; aspect-ratio: 1; border: 2px solid #dde0d6; border-radius: 50%; outline: 1px solid #dde0d6; outline-offset: .38rem; font: 500 clamp(4rem, 16vw, 9rem)/1 Georgia, serif; }
+@media (max-width: 680px) {
+  .entrance { grid-template-rows: auto 1fr auto; }
+  .still { height: clamp(16rem, 49svh, 30rem); }
+  .still img { object-position: 50% 43%; }
+  .still::after { background: linear-gradient(0deg, var(--canvas) 0%, transparent 62%), linear-gradient(180deg, #10101288, transparent 30%); }
+  .welcome { align-self: end; padding-top: clamp(5rem, 21svh, 11rem); padding-bottom: 2rem; }
+  .welcome h1 { font-size: clamp(2.65rem, 9.5vw, 4rem); }
+  .intro { font-size: 1rem; margin-top: .9rem; }
+  .fields .input { flex: none; }
+  .entry { margin-top: 1.5rem; }
+  footer { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome h1, .entry.reveal, .directory > section { animation: arrive 230ms cubic-bezier(.22,1,.36,1) both; }
+  .primary { transition: transform 140ms ease-out, background-color 140ms ease-out; }
+  .primary:active { transform: scale(.975); }
+  @keyframes arrive {
+    from { opacity: 0; transform: translateY(7px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

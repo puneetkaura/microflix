@@ -124,3 +124,13 @@ systemctl enable --now fomo-certbot.timer
 
 Check the original FomoRes HTTPS URL. Both projects retain their containers,
 volumes and certificates for their next start.
+
+### Viewer styles
+
+Use `microflix/templates/pages/viewer_base.html` for custom Microflix screens. The homepage, inline login form, and Browse use this Tailwind CSS and daisyUI layout. Django and allauth screens use their existing templates. Edit `frontend/viewer.css` or the viewer templates, then regenerate the checked-in Django stylesheet before building the Compose image.
+
+```sh
+cd frontend
+npm ci
+npm run build
+```

@@ -95,10 +95,14 @@ THIRD_PARTY_APPS = [
 
 LOCAL_APPS = [
     "microflix.users",
-    # Your stuff: custom apps go here
+    "microflix.stripe_billing",
+    "microflix.metronome",
 ]
 # https://docs.djangoproject.com/en/dev/ref/settings/#installed-apps
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
+
+STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
+METRONOME_WEBHOOK_SECRET = env("METRONOME_WEBHOOK_SECRET", default="")
 
 # MIGRATIONS
 # ------------------------------------------------------------------------------
