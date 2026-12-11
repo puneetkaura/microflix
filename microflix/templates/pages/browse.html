@@ -1,12 +1,14 @@
 {% extends "pages/viewer_base.html" %}
+{% load static %}
 {% block title %}Browse · Microflix{% endblock title %}
 {% block viewer_content %}
   <main class="directory">
+    {% if request.user.name %}<p class="greeting">Welcome back, {{ request.user.name }}.</p>{% endif %}
     <h1>Browse</h1>
     <section class="mt-9" aria-labelledby="trending">
       <h2 class="mb-4 text-2xl font-semibold tracking-tight" id="trending">Trending</h2>
-      <article class="card overflow-hidden border border-white/10 bg-base-200 max-w-lg">
-        <div class="leader" aria-hidden="true"><span>3</span></div>
+      <a href="{% url 'film_detail' %}" class="film-card card overflow-hidden border border-white/10 bg-base-200 max-w-lg">
+        <img class="film-cover" src="{% static 'images/films/dummy-movie-1.jpg' %}" alt="" />
         <div class="card-body flex-row flex-wrap items-center justify-between gap-3 p-5">
           <div>
             <h3 class="card-title">{{ film.title }}</h3>
@@ -14,7 +16,7 @@
           </div>
           <p class="badge badge-soft badge-primary flex-none">{{ film.cents_per_second }}¢ per second</p>
         </div>
-      </article>
+      </a>
     </section>
   </main>
 {% endblock viewer_content %}

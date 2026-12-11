@@ -1,0 +1,47 @@
+{% extends "pages/viewer_base.html" %}
+{% load static %}
+{% block title %}Profile · Microflix{% endblock title %}
+{% block javascript %}<script defer src="{% static 'js/wallet.js' %}"></script>{% endblock javascript %}
+{% block viewer_content %}
+  <main class="wallet-page">
+    <header class="profile-head">
+      <div>
+        <h1>{% if request.user.name %}Hi, {{ request.user.name }}.{% else %}Your profile{% endif %}</h1>
+        <details class="name-editor" {% if name_form.errors %}open{% endif %}>
+          <summary class="link">{% if request.user.name %}Edit name{% else %}Add your name{% endif %}</summary>
+          <form method="post" action="{% url 'viewer_profile' %}">
+            {% csrf_token %}
+            <label for="profile-name">Display name</label>
+            <div class="flex flex-wrap gap-2">
+              <input id="profile-name" name="name" maxlength="255" class="input" autocomplete="given-name" value="{{ name_form.name.value|default_if_none:'' }}" />
+              <button class="btn rounded-full" type="submit">Save name</button>
+            </div>
+            {{ name_form.name.errors }}
+          </form>
+        </details>
+        {% if saved %}<p class="save-notice" role="status">✓ Name saved</p>{% endif %}
+      </div>
+      <form method="post" action="{% url 'viewer_logout' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm rounded-full min-h-11">Log out</button></form>
+    </header>
+    <section class="wallet-card card" aria-labelledby="balance-title">
+      <h2 id="balance-title">Available balance</h2>
+      <p class="balance-figure" data-balance>${{ balance|floatformat:2 }}</p>
+      <a class="btn btn-primary rounded-full" data-open-funds href="?fund=1">Add funds</a>
+    </section>
+    <section id="billing" class="history" aria-labelledby="billing-title">
+      <h2 id="billing-title">Billing</h2>
+      <h3 class="font-semibold">Viewing charges</h3>
+      <p class="mb-6">Playback is free during this demo. Your top-ups stay in your balance.</p>
+      <h3 class="font-semibold">Recent top-ups</h3>
+      <div data-history>
+        {% for item in recent %}
+          <div class="receipt-row">
+            <div><strong>${{ item.dollars|floatformat:2 }}</strong><time datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|date:"M j, Y · H:i T" }}</time></div>
+            <span class="receipt-status" data-state="{{ item.status }}">{{ item.get_status_display }}</span>
+          </div>
+        {% empty %}<p>Your first top-up will appear here.</p>{% endfor %}
+      </div>
+    </section>
+    {% include "pages/topup_dialog.html" %}
+  </main>
+{% endblock viewer_content %}

@@ -14,6 +14,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import make_password
 from django.core.mail import send_mail
 from django.db import transaction
+from django.http import HttpResponseNotFound
+from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.shortcuts import render
 from django.template.loader import render_to_string
@@ -24,6 +26,9 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.http import require_POST
 
+from microflix.playback import player_url
+from microflix.stripe_billing.models import TopUp
+from microflix.stripe_billing.wallet import wallet_context
 from microflix.users.models import ViewerLoginChallenge
 
 DEMO_CODE = "1234"
@@ -161,7 +166,38 @@ def home(request):
 @never_cache
 @login_required(login_url="home", redirect_field_name=None)
 def browse(request):
-    return render(request, "pages/browse.html", {"film": FEATURED})
+    return render(
+        request,
+        "pages/browse.html",
+        {"film": FEATURED, "balance": TopUp.balance(request.user)},
+    )
+
+
+@never_cache
+@login_required(login_url="home", redirect_field_name=None)
+def film_detail(request):
+    context = wallet_context(request, "film_detail")
+    if context["balance"] > 0 and not (context["notice"] or context["fund"]):
+        context["player_src"] = player_url()
+    return render(
+        request,
+        "pages/film_detail.html",
+        {"film": FEATURED, **context},
+    )
+
+
+@never_cache
+@login_required(login_url="home", redirect_field_name=None)
+@require_POST
+def playback(request):
+    if TopUp.balance(request.user) <= 0:
+        return JsonResponse({"top_up": True}, status=402)
+    url = player_url(autoplay=True)
+    if not url:
+        return JsonResponse(
+            {"message": "The player is unavailable. Try again shortly."}, status=503,
+        )
+    return JsonResponse({"url": url})
 
 
 @never_cache
@@ -181,3 +217,16 @@ def manifest(request):
         "manifest.webmanifest",
         content_type="application/manifest+json",
     )
+
+
+@never_cache
+@require_http_methods(["GET", "HEAD"])
+def architecture(request):
+    user = request.user
+    if not (
+        user.is_active and user.is_superuser and user.get_username() == "microflix"
+    ):
+        return HttpResponseNotFound()
+    response = render(request, "pages/architecture.html")
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response

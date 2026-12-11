@@ -24,6 +24,7 @@ dependencies = [
   "gunicorn==27.0.1",
   "pillow==13.0.0",
   "psycopg[c]==3.3.10",
+  "pyjwt[crypto]>=2.10,<3",
   "python-slugify==9.2.1",
   "stripe==17.1.0",
   "whitenoise==6.12.0",

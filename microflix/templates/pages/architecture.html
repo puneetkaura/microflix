@@ -1,0 +1,44 @@
+{% extends "pages/viewer_base.html" %}
+{% block title %}Architecture · Microflix{% endblock title %}
+{% block body %}
+  <div class="viewer" data-theme="night">
+    <header class="viewer-bar"><span class="wordmark">Microflix</span></header>
+    <main class="architecture">
+      <h1>Architecture</h1>
+      <p class="arch-intro">Django handles sign-in and wallet access. The viewer pays through Stripe and streams video directly from Mux.</p>
+
+      <section aria-labelledby="live-title">
+        <h2 id="live-title">Live sandbox</h2>
+        <figure aria-labelledby="request-flow">
+          <figcaption id="request-flow">How a request reaches Microflix</figcaption>
+          <ol class="arch-flow">
+            <li class="card">Viewer’s browser</li>
+            <li class="card">Nginx</li>
+            <li class="card">Django</li>
+            <li class="card">PostgreSQL</li>
+          </ol>
+        </figure>
+        <p class="arch-note">Docker Compose runs Nginx and Django. PostgreSQL stores viewer accounts, sign-in challenges and top-ups.</p>
+        <dl class="arch-services">
+          <div><dt>Resend</dt><dd>Delivers the email code that viewers enter to sign in.</dd></div>
+          <div><dt>Stripe Checkout</dt><dd>Accepts $10 or $15 test top-ups inside Microflix. Django confirms payment and adds it to the viewer’s balance once.</dd></div>
+          <div><dt>Mux Player</dt><dd>Django checks the balance and signs playback access. Mux streams the film to the browser. Watching currently costs $0.</dd></div>
+        </dl>
+      </section>
+
+      <section class="arch-planned" aria-labelledby="billing-title">
+        <h2 id="billing-title">Proposed billing</h2>
+        <figure aria-labelledby="billing-flow">
+          <figcaption id="billing-flow">How watched time would become a charge</figcaption>
+          <ol class="arch-flow">
+            <li class="card">Played intervals</li>
+            <li class="card">Django viewing record</li>
+            <li class="card">Metronome</li>
+            <li class="card">Billing history</li>
+          </ol>
+        </figure>
+        <p class="arch-note">For the 15-second demo film, each new second watched would cost 1¢, up to 15¢ per viewing. Skips would be free. Resume would keep the same cap. Choosing <strong>Watch again</strong> would start a new paid viewing.</p>
+      </section>
+    </main>
+  </div>
+{% endblock body %}
