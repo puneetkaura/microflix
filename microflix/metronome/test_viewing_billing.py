@@ -31,7 +31,9 @@ def test_retry_and_split_demo_invoice(client, user, demo_film, settings, monkeyp
     ViewerCardSetup.objects.create(viewer=user, payment_method_id="pm_fixture")
     demo_film_rate = 10
     viewing = ViewingSession.objects.create(
-        viewer=user, film=demo_film, rate_cents=demo_film_rate,
+        viewer=user,
+        film=demo_film,
+        rate_cents=demo_film_rate,
     )
     BillingAccount.objects.filter(pk=account.pk).update(
         activated_at=timezone.now() - timedelta(minutes=2),
@@ -100,3 +102,20 @@ def test_retry_and_split_demo_invoice(client, user, demo_film, settings, monkeyp
         == invoice["amount_paid"] // demo_film_rate
     )
     assert PaidInvoice.objects.get().emailed_at
+
+    # Keep historical viewing and a partly paid watch visible across page boundaries.
+    ViewingSession.objects.bulk_create(
+        [
+            ViewingSession(viewer=user, film=demo_film, rate_cents=1, usage_cents=1)
+            for _ in range(20)
+        ],
+    )
+    for page in (1, 2):
+        profile = client.get("/profile/", {"page": page})
+        assert profile.context["billed"] == candidate.amount
+        assert str(profile.context["unbilled"]) == "0.40"
+    activity = profile.context["activity"]
+    assert {row["kind"] for row in activity} == {"watch", "payment"}
+    watch = next(row for row in activity if row["kind"] == "watch")
+    assert str(watch["billed"]) == "0.50"
+    assert str(watch["unbilled"]) == "0.20"

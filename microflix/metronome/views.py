@@ -1,4 +1,3 @@
-import contextlib
 import hmac
 import json
 from datetime import timedelta
@@ -7,22 +6,19 @@ from email.utils import parsedate_to_datetime
 import requests
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.db.models import Sum
 from django.http import HttpResponse
 from django.http import HttpResponseBadRequest
+from django.shortcuts import redirect
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from microflix.stripe_billing.models import ViewingSession
-
 from .billing import dashboard_url
 from .billing import enabled
 from .models import BillingAccount
-from .models import InvoiceUsage
-from .models import PaidInvoice
 from .models import WebhookEvent
 
 
@@ -51,37 +47,29 @@ def webhook(request):
 @never_cache
 @login_required(login_url="home")
 def viewer_usage(request):
-    sessions = (
-        ViewingSession.objects.filter(viewer=request.user)
-        .select_related("film")
-        .annotate(
-            submitted_seconds=Sum("usageincrement__seconds"),
-        )
-        .order_by("-started_at")[:50]
-    )
-    charges = PaidInvoice.objects.filter(
-        account__viewer=request.user, confirmed_at__isnull=False,
-    ).order_by("-paid_at")[:50]
+    return redirect(reverse("viewer_profile", fragment="usage"))
+
+
+@never_cache
+@login_required(login_url="home")
+def metronome_dashboard(request):
     account = BillingAccount.objects.filter(viewer=request.user).first()
     url = ""
     if account and enabled():
-        with contextlib.suppress(requests.RequestException, ValueError, KeyError):
+        try:
             url = dashboard_url(account)
-    paid = dict(
-        InvoiceUsage.objects.filter(invoice__account__viewer=request.user)
-        .values_list("increment__session_id")
-        .annotate(total=Sum("seconds")),
-    )
-    for session in sessions:
-        session.paid_seconds = paid.get(session.pk, 0)
+        except requests.RequestException, ValueError, KeyError:
+            message = "Metronome is temporarily unavailable. Please try again."
+        else:
+            message = ""
+    else:
+        message = "Metronome billing is not connected for this viewer yet."
     response = render(
         request,
         "pages/usage.html",
         {
-            "sessions": sessions,
-            "charges": charges,
             "dashboard": url,
-            "account": account,
+            "message": message,
         },
     )
     response["Referrer-Policy"] = "no-referrer"

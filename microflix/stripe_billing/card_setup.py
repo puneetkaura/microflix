@@ -1,27 +1,34 @@
 from http import HTTPStatus
+from uuid import UUID
+from uuid import uuid4
 
 import stripe
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import redirect
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from microflix.films.models import Film
+from microflix.users.models import User
 
 from .models import ViewerCardSetup
 
 
 def enrollment(viewer, email):
     if email.casefold() == settings.STRIPE_CARD_DEMO_EMAIL.casefold():
-        ViewerCardSetup.objects.get_or_create(viewer=viewer)
+        ViewerCardSetup.objects.update_or_create(
+            viewer=viewer, defaults={"required_for_playback": True},
+        )
 
 
 def needs_card(viewer):
-    return ViewerCardSetup.objects.filter(viewer=viewer, payment_method_id="").exists()
+    return ViewerCardSetup.objects.filter(
+        viewer=viewer, payment_method_id="", required_for_playback=True,
+    ).exists()
 
 
 def setup_url(film=None):
@@ -39,7 +46,8 @@ def accept_card(intent):
         viewer__stripe_test_customer_id=intent["customer"],
     )
     if current.filter(
-        viewer__billingaccount__isnull=False, payment_method_id="",
+        viewer__billingaccount__isnull=False,
+        payment_method_id="",
     ).exists():
         if not settings.STRIPE_SECRET_KEY.startswith(("sk_test_", "rk_test_")):
             return False
@@ -52,8 +60,7 @@ def accept_card(intent):
     return bool(current.update(payment_method_id=intent["payment_method"]))
 
 
-def current_intent(api, setup):
-    viewer = setup.viewer
+def sandbox_customer(api, viewer):
     if not viewer.stripe_test_customer_id:
         customer = api.customers.create(
             {"metadata": {"microflix_viewer": str(viewer.pk)}},
@@ -61,6 +68,12 @@ def current_intent(api, setup):
         )
         viewer.stripe_test_customer_id = customer.id
         viewer.save(update_fields=["stripe_test_customer_id"])
+    return viewer.stripe_test_customer_id
+
+
+def current_intent(api, setup):
+    viewer = setup.viewer
+    sandbox_customer(api, viewer)
     if setup.setup_intent_id:
         return api.setup_intents.retrieve(setup.setup_intent_id)
     intent = api.setup_intents.create(
@@ -83,8 +96,16 @@ def current_intent(api, setup):
 def card_setup(request):
     setups = ViewerCardSetup.objects.select_related("viewer")
     if request.method == "POST":
-        setups = setups.select_for_update()
-    setup = get_object_or_404(setups, viewer=request.user)
+        try:
+            generation = UUID(request.POST.get("generation", ""))
+        except ValueError:
+            return JsonResponse({"error": "Refresh to start card setup."}, status=400)
+        setup, _ = setups.select_for_update().get_or_create(
+            viewer=request.user,
+            defaults={"generation": generation, "required_for_playback": False},
+        )
+    else:
+        setup = setups.filter(viewer=request.user).first()
     slug = request.GET.get("watch")
     film = Film.objects.filter(slug=slug, published=True).first() if slug else None
     destination = (
@@ -96,6 +117,7 @@ def card_setup(request):
             "pages/card_setup.html",
             {
                 "setup": setup,
+                "generation": setup.generation if setup else uuid4(),
                 "destination": destination,
                 "endpoint": setup_url(film),
                 "public_key": settings.STRIPE_PUBLISHABLE_KEY,
@@ -142,4 +164,35 @@ def confirm_card(action, setup, destination):
     return JsonResponse(
         {"error": "Card setup is incomplete. Check your details and try again."},
         status=409,
+    )
+
+
+@never_cache
+@login_required(login_url="home")
+@require_http_methods(["POST"])
+def stripe_portal(request):
+    if settings.STRIPE_SECRET_KEY.startswith(("sk_test_", "rk_test_")):
+        api = stripe.StripeClient(settings.STRIPE_SECRET_KEY).v1
+        viewer = User.objects.select_for_update().get(pk=request.user.pk)
+        try:
+            session = api.billing_portal.sessions.create(
+                {
+                    "customer": sandbox_customer(api, viewer),
+                    "return_url": request.build_absolute_uri(
+                        reverse("viewer_profile", fragment="usage"),
+                    ),
+                },
+            )
+        except stripe.StripeError:
+            pass
+        else:
+            return redirect(session.url)
+    return render(
+        request,
+        "pages/usage.html",
+        {
+            "provider": "Stripe billing portal",
+            "message": "Stripe is temporarily unavailable. Please try again.",
+        },
+        status=503,
     )

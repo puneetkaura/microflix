@@ -1,26 +1,10 @@
 {% extends "pages/viewer_base.html" %}
-{% block title %}Usage &amp; payments · Microflix{% endblock title %}
+{% block title %}{{ provider|default:"Metronome usage" }} · Microflix{% endblock title %}
 {% block viewer_content %}
 <main class="profile-page">
-  <h1 class="text-3xl font-bold">Usage &amp; payments</h1>
-  {% if dashboard %}
-    <h2 class="mt-6 text-xl font-semibold">Metronome usage</h2>
-    <iframe title="Your Metronome usage" referrerpolicy="no-referrer" src="{{ dashboard }}" style="width:100%;height:520px;border:0"></iframe>
-  {% elif account %}<p role="status">Metronome is unavailable. Your viewing history is below.</p>{% endif %}
-  <h2 class="mt-6 text-xl font-semibold">Viewing sessions</h2>
-  <ul class="divide-y divide-white/10">
-    {% for s in sessions %}
-    <li class="py-3"><strong>{{ s.film.title }}</strong> · {{ s.started_at|date:"M j, H:i T" }}
-      <p>{{ s.watched_seconds|floatformat:1 }} s watched · {{ s.billed_seconds }} billable s × {{ s.rate_cents }}¢ · ${{ s.charge|floatformat:2 }}</p>
-      {% if not s.rate_cents %}Free
-      {% elif s.submitted_seconds and s.paid_seconds == s.submitted_seconds %}<span class="text-success">Paid</span>
-      {% elif s.submitted_seconds %}<span class="text-warning">Pending{% if s.paid_seconds %} · {{ s.paid_seconds }} s already paid{% endif %}</span>
-      {% else %}Recorded only{% endif %}
-    </li>
-    {% empty %}<li class="py-3">Your first watch will appear here.</li>{% endfor %}
-  </ul>
-  <h2 class="mt-6 text-xl font-semibold">Payments</h2>
-  <ul>{% for c in charges %}<li class="py-3"><span class="text-success">Paid · ${{ c.amount|floatformat:2 }}</span> · {{ c.paid_at|date:"M j, H:i T" }} · {{ c.number }}</li>
-  {% empty %}<li class="py-3">No confirmed payments yet.</li>{% endfor %}</ul>
+  <a href="{% url 'viewer_profile' %}#usage" class="link text-sm">← Usage &amp; payments</a>
+  <h1 class="mt-5">{{ provider|default:"Metronome usage" }}</h1>
+  {% if dashboard %}<iframe title="Your Metronome usage" referrerpolicy="no-referrer" src="{{ dashboard }}" class="mt-5 h-[70vh] w-full rounded-xl border-0 bg-white"></iframe>
+  {% else %}<p class="mt-5 text-base-content/80" role="status">{{ message }}</p>{% endif %}
 </main>
 {% endblock viewer_content %}

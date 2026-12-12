@@ -25,7 +25,12 @@
       <div class="catalog-grid" data-ratings-url="{% url 'browse_ratings' %}">
       {% for film in films %}
       <article class="card film-card overflow-hidden border border-white/10 bg-base-200" data-film="{{ film.slug }}" data-genre="{{ film.genre }}" {% if active_genre and film.genre != active_genre %}hidden{% endif %}>
-        {% if film.is_trending %}<span class="trending-ribbon">Trending</span>{% endif %}
+        {% if film.is_trending or film.is_premium %}
+          <div class="pointer-events-none z-1 flex items-start gap-2 {% if film.poster %}absolute inset-x-0 top-0{% endif %} px-3 pt-3">
+            {% if film.is_trending %}<span class="trending-ribbon">Trending</span>{% endif %}
+            {% if film.is_premium %}<span class="premium-ribbon ml-auto inline-flex items-center gap-1 rounded-full border border-amber-100/80 bg-linear-to-br from-amber-100 via-amber-300 to-amber-500 px-2.5 py-0.5 text-xs font-bold tracking-wide text-amber-950 shadow-md"><span aria-hidden="true">✦</span> Premium</span>{% endif %}
+          </div>
+        {% endif %}
         {% if film.poster %}<img class="film-cover" src="{{ film.poster }}" decoding="async"{% if forloop.counter > 3 %} loading="lazy"{% endif %} alt="" />{% endif %}
         <div class="card-body catalog-body">
           <div>
@@ -36,7 +41,7 @@
             <div id="rate-{{ film.pk }}">
               {% if film.cents_per_second %}
                 <p class="catalog-price">{{ film.cents_per_second }}¢ <span>/ sec</span></p>
-                {% if film.duration_seconds %}<p class="catalog-full-price">${{ film.full_watch_price|floatformat:2 }} for the full clip</p>{% endif %}<p class="catalog-full-price">Rounded down to whole seconds</p>
+                {% if film.duration_seconds %}<p class="catalog-full-price">${{ film.full_watch_price|floatformat:2 }} for the full clip</p>{% endif %}
               {% else %}<p class="catalog-price free-price">Free</p>{% endif %}
             </div>
             <span class="btn btn-outline rounded-full" aria-hidden="true">{% if request.user.is_authenticated %}▶ Play{% else %}Login{% endif %}</span>

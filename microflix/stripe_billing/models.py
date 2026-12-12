@@ -30,6 +30,16 @@ class ViewingSession(models.Model):
         return self.counted_ms / 1000
 
     @property
+    def watched_label(self):
+        whole, fraction = divmod(self.counted_ms, 1000)
+        if fraction == 0:
+            return str(whole)
+        # Preserve sub-tenth watches while keeping longer receipts easy to scan.
+        digits = f"{fraction:03d}"
+        significant = next(i for i, digit in enumerate(digits) if digit != "0")
+        return f"{whole}.{digits[:significant + 1]}"
+
+    @property
     def billed_seconds(self):
         return self.usage_cents // self.rate_cents if self.rate_cents else 0
 
@@ -53,6 +63,7 @@ class ViewerCardSetup(models.Model):
     """One replayable sandbox card setup per participating viewer."""
 
     viewer = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    required_for_playback = models.BooleanField(default=True, db_default=True)
     generation = models.UUIDField(default=uuid.uuid4, editable=False)
     setup_intent_id = models.CharField(max_length=255, blank=True, editable=False)
     payment_method_id = models.CharField(max_length=255, blank=True, editable=False)

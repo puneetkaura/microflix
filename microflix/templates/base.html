@@ -74,7 +74,7 @@
                 aria-label="Toggle navigation">
           <span class="navbar-toggler-icon"></span>
         </button>
-        <a class="navbar-brand" href="{% url 'home' %}">Microflix</a>
+        <a class="navbar-brand bg-dark rounded px-2 fw-bold" aria-label="Microflix home" href="{% url 'home' %}">{% include "components/wordmark.html" %}</a>
         {% include "components/logout.html" %}
         <div class="collapse navbar-collapse" id="navbarSupportedContent">
           <ul class="navbar-nav mr-auto">

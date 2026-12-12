@@ -13,12 +13,13 @@ class FilmAdmin(admin.ModelAdmin):
         "genre",
         "uploader",
         "is_trending",
+        "is_premium",
         "published",
         "cents_per_second",
         "base_rating",
     )
-    list_filter = ("genre", "is_trending", "categories", "published")
-    list_editable = ("genre", "is_trending")
+    list_filter = ("genre", "is_trending", "is_premium", "categories", "published")
+    list_editable = ("genre", "is_trending", "is_premium")
     filter_horizontal = ("categories",)
     readonly_fields = ("uploader",)
     prepopulated_fields = {"slug": ("title",)}

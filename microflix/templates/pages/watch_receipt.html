@@ -1,10 +1,8 @@
 <p class="receipt-caption">Viewing cost</p>
 <strong class="receipt-total">${{ receipt.charge|floatformat:2 }}</strong>
 <dl>
-  <dt>Time watched</dt><dd>{{ receipt.watched_seconds|floatformat:1 }} s</dd>
-  <dt>Billable seconds</dt><dd>{{ receipt.billed_seconds }} s × {{ receipt.rate_cents }}¢</dd>
+  <dt>Time watched</dt><dd>{{ receipt.watched_label }} s</dd>
+  <dt>Billable seconds</dt><dd>{% include "pages/usage_seconds.html" with watch=receipt %} × {{ receipt.rate_cents }}¢</dd>
 </dl>
 {% if not receipt.counted_ms %}<p>No playback time was recorded for this session.</p>{% endif %}
-{% if receipt.round_down and receipt.rate_cents %}<p class="text-sm">Rounded down to whole seconds. The fraction is on us.</p>{% endif %}
-
 <a class="link" href="{% url 'viewer_usage' %}">View usage history</a>

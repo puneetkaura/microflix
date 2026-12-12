@@ -1,0 +1,1 @@
+{% if watch.round_down and watch.rate_cents and watch.watched_label != watch.billed_seconds|stringformat:"d" %}<s class="opacity-65" aria-label="{{ watch.watched_label }} seconds watched">{{ watch.watched_label }}</s> <span aria-hidden="true">→</span> {% endif %}<b>{{ watch.billed_seconds }} s</b>

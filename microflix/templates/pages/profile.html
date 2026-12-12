@@ -1,6 +1,7 @@
 {% extends "pages/viewer_base.html" %}
 {% block title %}Profile · Microflix{% endblock title %}
-{% block javascript %}{% endblock javascript %}
+{% load static %}
+{% block javascript %}<script defer src="{% static 'js/card-setup.js' %}"></script>{% endblock javascript %}
 {% block viewer_content %}
   <main class="profile-page">
     <header class="profile-head">
@@ -21,13 +22,6 @@
         {% if saved %}<p class="save-notice" role="status">✓ Name saved</p>{% endif %}
       </div>
     </header>
-    <a class="btn btn-outline mt-6 rounded-full" href="{% url 'viewer_usage' %}">Usage &amp; payments</a>
-    {% if request.user.viewercardsetup %}
-      <section class="mt-6">
-        <h2 class="text-xl font-semibold">Payment method</h2>
-        {% if request.user.viewercardsetup.payment_method_id %}<p>Test card saved</p>
-        {% else %}<a class="link" href="{% url 'viewer_card_setup' %}">Add a test card</a>{% endif %}
-      </section>
-    {% endif %}
+    {% include "pages/usage_activity.html" %}
   </main>
 {% endblock viewer_content %}

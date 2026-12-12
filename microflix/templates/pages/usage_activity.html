@@ -1,0 +1,61 @@
+<section id="usage" class="mt-6 scroll-mt-5" aria-labelledby="usage-heading">
+  <h2 class="text-2xl font-bold tracking-tight" id="usage-heading">Usage &amp; payments</h2>
+  <dl class="mt-4 grid grid-cols-2 gap-2 sm:gap-4">
+    <div class="min-w-0 rounded-2xl border border-emerald-300/25 bg-emerald-300/5 p-4 sm:p-6">
+      <dt class="text-sm font-medium text-emerald-200">Billed usage</dt>
+      <dd class="mt-2 break-all text-3xl font-bold tracking-tight text-emerald-300 tabular-nums sm:text-4xl">${{ billed|floatformat:2 }}</dd>
+    </div>
+    <div class="min-w-0 rounded-2xl border border-amber-300/25 bg-amber-300/5 p-4 sm:p-6">
+      <dt class="text-sm font-medium text-amber-200">Unbilled usage</dt>
+      <dd class="mt-2 break-all text-3xl font-bold tracking-tight text-amber-300 tabular-nums sm:text-4xl">${{ unbilled|floatformat:2 }}</dd>
+    </div>
+  </dl>
+  <p class="mt-2 text-sm text-base-content/70">All time · USD. Unbilled includes viewing recorded before billing was connected.</p>
+  <div class="mt-5 flex flex-wrap items-center gap-2">
+    <a href="{% url 'metronome_dashboard' %}" class="btn btn-outline btn-sm min-h-11 rounded-full">Metronome usage{% if not metro_connected %}<span class="font-normal opacity-75"> · Unlinked</span>{% endif %}</a>
+    <form method="post" action="{% url 'stripe_portal' %}">{% csrf_token %}<button class="btn btn-outline btn-sm min-h-11 rounded-full" type="submit">Stripe billing portal ↗</button></form>
+  </div>
+    <section aria-labelledby="payment-method" class="mt-8 rounded-2xl border border-white/10 bg-base-200 p-4 sm:p-6">
+      <h2 id="payment-method" class="text-xl font-bold">Payment method</h2>
+      {% if setup.payment_method_id %}
+        <p class="mt-2 text-emerald-300">✓ Test card saved</p>
+      {% else %}
+        {% include "pages/test_card_form.html" with inline=True %}
+      {% endif %}
+    </section>
+  <div class="mt-8 mb-2 flex flex-wrap items-baseline justify-between gap-2">
+    <h3 class="text-lg font-bold">Activity</h3>
+    {% if page.paginator.count %}<p class="text-xs text-base-content/65">{{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }}</p>{% endif %}
+  </div>
+  <ul class="divide-y divide-white/10 rounded-2xl border border-white/10 bg-base-200 px-3 sm:px-5" aria-label="Usage and payment history">
+    {% for item in activity %}
+    <li class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-4 sm:flex-nowrap">
+      {% if item.watch %}
+      <div class="flex min-w-0 flex-1 items-start gap-3">
+        {% if item.watch.film.poster %}<img src="{{ item.watch.film.poster }}" alt="" loading="lazy" width="48" height="52" class="hidden h-13 w-12 shrink-0 rounded-lg object-cover sm:block" />{% endif %}
+        <div class="min-w-0">
+          <p class="text-xs text-base-content/65">{{ item.happened|date:"M j, Y · H:i T" }}</p>
+          <p class="mt-1 font-semibold leading-tight text-sky-300">{{ item.watch.film.title|default:"Viewing session" }}</p>
+          <p class="mt-1 text-sm text-base-content/75">{% if item.watch.rate_cents %}{% include "pages/usage_seconds.html" with watch=item.watch %} × {{ item.watch.rate_cents }}¢{% else %}{{ item.watch.watched_label }} s watched{% endif %}</p>
+        </div>
+      </div>
+      <div class="text-right text-sm font-semibold tabular-nums">
+        {% if item.billed %}<p class="text-emerald-300">Billed<br /><strong class="text-lg">${{ item.billed|floatformat:2 }}</strong></p>{% endif %}
+        {% if item.unbilled %}<p class="text-amber-300">Unbilled<br /><strong class="text-lg">${{ item.unbilled|floatformat:2 }}</strong></p>{% endif %}
+        {% if not item.watch.usage_cents %}<p class="text-base-content/65">{% if item.watch.rate_cents %}No charge{% else %}Free{% endif %}</p>{% endif %}
+      </div>
+      {% else %}
+      <div><p class="text-xs text-base-content/65">{{ item.happened|date:"M j, Y · H:i T" }}</p><p class="mt-1 font-semibold">Card payment</p><p class="text-sm text-base-content/70">{{ item.invoice.number }}</p></div>
+      <div class="text-right text-sm font-semibold text-emerald-300">Paid<br /><strong class="text-lg">${{ item.invoice.amount|floatformat:2 }}</strong></div>
+      {% endif %}
+    </li>
+    {% empty %}<li class="py-5 text-base-content/75">Your first viewing session will appear here.</li>{% endfor %}
+  </ul>
+  {% if page.has_other_pages %}
+    <nav aria-label="Activity pages" class="mt-3 flex flex-wrap items-center gap-3 text-sm">
+      {% if page.has_previous %}<a class="btn btn-ghost btn-sm min-h-11" href="?page={{ page.previous_page_number }}#usage">← Previous</a>{% endif %}
+      <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="btn btn-outline btn-sm min-h-11 rounded-full" href="?page={{ page.next_page_number }}#usage">Next →</a>{% endif %}
+    </nav>
+  {% endif %}
+</section>

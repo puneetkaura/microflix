@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
 from django import forms
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
@@ -16,6 +18,7 @@ from django.views.generic import DetailView
 from django.views.generic import RedirectView
 from django.views.generic import UpdateView
 
+from microflix.metronome.history import usage_context
 from microflix.users.models import User
 
 if TYPE_CHECKING:
@@ -74,8 +77,16 @@ def viewer_profile(request):
         request.user.name = form.cleaned_data["name"]
         request.user.save(update_fields=["name"])
         return redirect(f"{reverse('viewer_profile')}?saved=1")
+    setup = getattr(request.user, "viewercardsetup", None)
     return render(
         request,
         "pages/profile.html",
-        {"name_form": form, "saved": request.GET.get("saved") == "1"},
+        {
+            "setup": setup,
+            "generation": setup.generation if setup else uuid4(),
+            "public_key": settings.STRIPE_PUBLISHABLE_KEY,
+            "endpoint": reverse("viewer_card_setup"),
+            "name_form": form, "saved": request.GET.get("saved") == "1",
+            **usage_context(request.user, request.GET.get("page")),
+        },
     )

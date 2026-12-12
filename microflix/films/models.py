@@ -44,6 +44,7 @@ class Film(models.Model):
     )
     categories = models.ManyToManyField(Category, blank=True, related_name="films")
     is_trending = models.BooleanField(default=False)
+    is_premium = models.BooleanField(default=False, db_default=False)
     cents_per_second = models.PositiveSmallIntegerField(
         default=1,
         help_text="US cents per full second watched. Set to 0 for a free film.",

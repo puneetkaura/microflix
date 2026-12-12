@@ -30,7 +30,8 @@ def test_viewing_is_metered_without_deposit_and_receipts_are_private(
     partial = client.post(ticket["usage"], {"watched": partial_ms, "finish": 1}).json()
     assert partial["counted"] == partial_ms
     assert partial["usage_cents"] == 3 * demo_film.cents_per_second
-    assert "Rounded down" in partial["receipt_html"]
+    assert ">3.7</s>" in partial["receipt_html"]
+    assert "<b>3 s</b>" in partial["receipt_html"]
     for cumulative in (5000, 5000, 4000):
         result = client.post(
             ticket["usage"],

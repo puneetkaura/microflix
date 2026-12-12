@@ -6,7 +6,7 @@
   <div class="viewer {% block surface %}{% endblock surface %}" data-theme="night">
     {% block backdrop %}{% endblock backdrop %}
     <header class="viewer-bar flex items-center justify-between">
-      <a class="wordmark" href="{% url 'home' %}" aria-label="Microflix home">Microflix</a>
+      <a class="wordmark" href="{% url 'home' %}" aria-label="Microflix home">{% include "components/wordmark.html" %}</a>
         <nav class="viewer-nav" aria-label="Viewer navigation">
           <a href="{% url 'browse' %}" class="btn btn-ghost btn-sm min-h-11 rounded-full">Browse</a>
           {% if request.user.is_authenticated %}

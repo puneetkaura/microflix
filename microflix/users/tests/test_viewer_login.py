@@ -83,7 +83,7 @@ def test_reset_repeats_card_setup_and_ignores_previous_intent(
     assert login.url == "/profile/card/"
     setup = ViewerCardSetup.objects.get()
     assert setup.viewer != staff
-    assert b"Use test Visa" in client.get(login.url).content
+    assert b"Add a test card" in client.get(login.url).content
     provider = Mock()
     monkeypatch.setattr(
         "microflix.stripe_billing.card_setup.stripe.StripeClient", lambda key: provider,
