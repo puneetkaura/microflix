@@ -1,0 +1,97 @@
+@import "tailwindcss" source(none);
+@source "../microflix/templates/pitch";
+@plugin "daisyui" {
+  themes: light;
+  include: theme, button;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("../fonts/barlow-condensed/bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+:root { color-scheme: light; --ink: #171719; --red: #cc172c; --line: #d9d9dc; }
+body { background: white; color: var(--ink); font-family: Arial, Helvetica, sans-serif; }
+.deck { width: min(100%, 96rem); min-height: 100svh; display: flex; flex-direction: column; padding: 0 clamp(1.2rem, 5.6vw, 6rem); }
+.deck-head { min-height: clamp(4.25rem, 10vh, 6rem); border-bottom: 1px solid var(--line); font-size: .9rem; font-weight: 600; }
+.brand { background: #18181a; border-radius: .35rem; padding: .25em .45em; font: 700 1.55rem/1 "Barlow Condensed", sans-serif; letter-spacing: -.015em; }
+.slide { flex: 1; display: grid; align-content: center; padding-block: clamp(1.8rem, 5vh, 4rem); }
+[hidden] { display: none !important; }
+.split { display: grid; grid-template-columns: 1.02fr 1fr; align-items: center; gap: clamp(2.2rem, 6vw, 6rem); }
+.slide h1, .slide h2 { font: 700 clamp(4.4rem, 7.6vw, 8rem)/.96 "Barlow Condensed", sans-serif; letter-spacing: -.018em; text-wrap: balance; }
+.lead, .cases dd { font-size: clamp(1.12rem, 1.85vw, 1.8rem); line-height: 1.32; }
+.lead { max-width: 34ch; margin-top: 1.35rem; }
+.accent-note { margin-top: .85rem; color: var(--red); font-weight: 700; font-size: clamp(1.2rem, 2vw, 2rem); }
+.logos { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: clamp(.7rem,1.45vw,1.5rem) .5rem; }
+.logos > div { text-align: center; position: relative; }
+.logos img { width: clamp(2.6rem,4.4vw,4.4rem); height: auto; aspect-ratio: 1; object-fit: contain; margin: 0 auto .35rem; border-radius: .55rem; }
+.logos > div::after { content: ""; position: absolute; top: clamp(1.3rem,2.2vw,2.2rem); left: 50%; width: clamp(2.8rem,5vw,5rem); height: 3px; border-radius: 50%; background: var(--red); box-shadow: 0 1px white; transform: translate(-50%,-50%) rotate(-32deg); }
+.logos span { display: inline-block; font-weight: 600; font-size: clamp(.68rem,.98vw,.98rem); }
+.subscription-wall { border-block: 2px solid var(--ink); padding: clamp(1rem,2.4vw,2.4rem) 0 1rem; }
+.subscription-wall figcaption { margin-top: 1.25rem; color: var(--red); font-weight: 700; }
+.cases dt { margin-top: 1.5rem; font-weight: 700; font-size: clamp(1.1rem,1.5vw,1.4rem); color: var(--red); }
+.cases dd { max-width: 30ch; margin-top: .25rem; }
+.statement { padding: clamp(1.25rem,2.8vw,3rem); background: #f5f4f2; border-top: .4rem solid var(--ink); }
+.statement figcaption { font-weight: bold; font-size: clamp(1rem,1.45vw,1.4rem); }
+.statement-line { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; border-bottom: 1px dashed #aaa; padding-block: .8rem; }
+.statement-line b, .creator-frame b { font: 700 clamp(4.2rem,7.2vw,7.5rem)/1 "Barlow Condensed",sans-serif; }
+.statement-line span { font-weight: 600; font-size: clamp(.95rem,1.25vw,1.3rem); }
+.source { margin-top: .8rem; font-size: clamp(.75rem,.95vw,.95rem); line-height: 1.45; color: #56565b; }
+.source a { text-decoration: underline; text-underline-offset: .14em; }
+.section-note { font-size: 1.05rem; font-weight: 700; color: var(--red); margin-bottom: .75rem; }
+.creator-frame img { width: 100%; height: clamp(9rem,28vh,18rem); object-fit: cover; border-radius: .4rem; }
+.creator-frame figcaption { display: flex; align-items: center; gap: 1.25rem; margin-top: 1rem; }
+.creator-frame b { color: var(--red); }
+.creator-frame figcaption p { font-size: clamp(1rem,1.4vw,1.4rem); line-height: 1.35; }
+.billing-layout h2 { font-size: clamp(3.5rem,6.2vw,6rem); }
+.billing-layout .lead { max-width: none; margin-top: .65rem; }
+.flow { display: grid; grid-template-columns: repeat(4,1fr); margin-block: clamp(1.5rem,4vh,3rem); border-block: 2px solid var(--ink); }
+.flow li { padding: 1rem clamp(.75rem,1.4vw,1.45rem); display: flex; flex-direction: column; }
+.flow li + li { border-left: 1px dashed #aaa; }
+.flow b { font: 700 clamp(3rem,5.7vw,6rem)/1 "Barlow Condensed",sans-serif; white-space: nowrap; }
+.flow li:last-child b { color: var(--red); }
+.flow strong { font-size: clamp(1.1rem,1.5vw,1.5rem); margin-block: .6rem .15rem; }
+.flow span { font-size: clamp(.95rem,1.22vw,1.22rem); line-height: 1.35; }
+.receipt-line { font-size: clamp(1rem,1.45vw,1.4rem); }
+.receipt-line strong { color: #17663c; margin-right: .45rem; }
+.demo-link.btn { margin-top: 1.1rem; background: var(--ink); color: white; padding-inline: 1.25rem; }
+.controls { border-top: 1px solid var(--line); min-height: 4.5rem; }
+.controls p { color: #525258; }
+.controls b { margin-right: .8rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.nav-key.btn { border-radius: 50%; width: 2.75rem; height: 2.75rem; font-size: 1.35rem; background: white; color: var(--ink); border: 1px solid #96969d; }
+.nav-key:disabled { opacity: .35; }
+:focus-visible { outline: 3px solid #1556a7; outline-offset: 3px; }
+@media (max-width: 730px) {
+  .split { grid-template-columns: 1fr; gap: 1.5rem; }
+  .slide h1, .slide h2 { font-size: clamp(3.1rem,11vw,5rem); }
+  .slide h1 br, .slide h2 br { display: none; }
+  .lead { margin-top: .7rem; }
+  .logos { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  .statement-line { padding-block: .4rem; }
+  .statement-line b, .creator-frame b { font-size: 3.7rem; }
+  .cases dt { margin-top: .8rem; }
+  .creator-frame img { height: 9.5rem; }
+  .flow { grid-template-columns: 1fr 1fr; margin-block: 1rem; }
+  .flow li { padding: .65rem; }
+  .flow li:nth-child(3) { border-left: 0; }
+  .flow li:nth-child(n+3) { border-top: 1px dashed #aaa; }
+  .flow b { font-size: 2.6rem; }
+  .flow span { font-size: .9rem; }
+  .controls { min-height: 3.8rem; }
+}
+@media screen {
+  .deck[data-ready] .slide:not(.current) { display: none; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .deck[data-ready] .slide.current { animation: project .18s ease-out; }
+  @keyframes project { from { opacity: .4; } to { opacity: 1; } }
+}
+@page { size: 13.333in 7.5in; margin: 0; }
+@media print {
+  * { print-color-adjust: exact; }
+  .deck { display: block; width: 100%; padding: 0; }
+  .controls, .deck-head { display: none; }
+  .deck .slide { display: grid !important; height: 7.5in; padding: .65in; break-after: page; }
+  .slide:last-of-type { break-after: auto; }
+  .slide:first-of-type h1::before { content: "MICROFLIX"; font: 700 20pt "Barlow Condensed",sans-serif; display: block; color: var(--red); margin-bottom: .25in; }
+}

@@ -1,0 +1,108 @@
+{% load static %}<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="robots" content="noindex">
+  <title>Microflix · The pitch</title>
+  <link rel="icon" href="{% static 'images/home/icon-192.png' %}">
+  <link rel="stylesheet" href="{% static 'css/pitch.css' %}">
+  <script defer src="{% static 'js/pitch.js' %}"></script>
+</head>
+<body>
+<main class="deck mx-auto">
+  <header class="deck-head flex items-center justify-between">
+    <span class="brand" aria-label="Microflix">{% include 'components/wordmark.html' %}</span>
+    <span>Stripe Hackathon</span>
+  </header>
+
+  <section class="slide" id="premise" aria-labelledby="premise-title">
+    <div class="split">
+      <div>
+        <h1 id="premise-title">Netflix in <br>reverse.</h1>
+        <p class="lead">Skip the subscriptions.<br>Pay for the seconds you watch.</p>
+        <p class="accent-note">$0 upfront.</p>
+      </div>
+      <figure class="subscription-wall">
+        <div class="logos">
+          <div><img alt="" width="64" height="64" src="{% static 'images/pitch/netflix.png' %}"><span>Netflix</span></div>
+          <div><img alt="" width="64" height="64" src="{% static 'images/pitch/hotstar.png' %}"><span>JioHotstar</span></div>
+          <div><img alt="" width="64" height="64" src="{% static 'images/pitch/sonyliv.png' %}"><span>SonyLIV</span></div>
+          <div><img alt="" width="64" height="64" src="{% static 'images/pitch/zee5.png' %}"><span>ZEE5</span></div>
+          <div><img alt="" width="64" height="64" src="{% static 'images/pitch/prime.png' %}"><span>Prime Video</span></div>
+          <div><img alt="" width="64" height="64" src="{% static 'images/pitch/apple.png' %}"><span>Apple TV</span></div>
+          <div><img alt="" width="64" height="64" src="{% static 'images/pitch/disney.png' %}"><span>Disney+</span></div>
+          <div><img alt="" width="64" height="64" src="{% static 'images/pitch/hulu.png' %}"><span>Hulu</span></div>
+          <div><img alt="" width="64" height="64" src="{% static 'images/pitch/hbomax.png' %}"><span>HBO Max</span></div>
+          <div><img alt="" width="64" height="64" src="{% static 'images/pitch/paramount.png' %}"><span>Paramount+</span></div>
+          <div><img alt="" width="64" height="64" src="{% static 'images/pitch/peacock.png' %}"><span>Peacock</span></div>
+          <div><img alt="" width="64" height="64" src="{% static 'images/pitch/mubi.png' %}"><span>MUBI</span></div>
+          <div><img alt="" width="64" height="64" src="{% static 'images/pitch/crunchyroll.png' %}"><span>Crunchyroll</span></div>
+          <div><img alt="" width="64" height="64" src="{% static 'images/pitch/discovery.png' %}"><span>discovery+</span></div>
+        </div>
+        <figcaption>Cross the monthly renewals off your list.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="slide" id="viewers" aria-labelledby="viewers-title">
+    <div class="split">
+      <div>
+        <h2 id="viewers-title">A month’s bill <br>for one film?</h2>
+        <dl class="cases">
+          <dt>The one-film fan</dt><dd>Pick a title. Skip the month-long commitment.</dd>
+          <dt>The occasional viewer</dt><dd>Take a week off. Those days add $0 to your bill.</dd>
+        </dl>
+      </div>
+      <figure class="statement">
+        <figcaption>The average U.S. streaming household*</figcaption>
+        <div class="statement-line"><b>4</b><span>paid streaming services</span></div>
+        <div class="statement-line"><b>$69</b><span>per month combined</span></div>
+        <p class="source">*Among subscribing households. <a href="https://www.deloitte.com/us/en/insights/industry/technology/digital-media-trends-consumption-habits-survey/2025.html">Deloitte, 2025 Digital Media Trends</a></p>
+      </figure>
+    </div>
+  </section>
+
+  <section class="slide" id="creators" aria-labelledby="creators-title">
+    <div class="split">
+      <div>
+        <p class="section-note">Creator roadmap</p>
+        <h2 id="creators-title">Give every film <br>a box office.</h2>
+        <p class="lead">Upload a film. Set a rate. Earn a share for every paid second viewers watch.</p>
+      </div>
+      <figure class="creator-frame">
+        <img src="{% static 'images/films/spring-wide.webp' %}" width="720" height="300" alt="Still from the animated short film Spring">
+        <figcaption>
+          <b>160+</b><p>countries supported by<br><strong>Stripe Global Payouts</strong></p>
+        </figcaption>
+        <p class="source">Planned for creator royalties. <a href="https://stripe.com/payouts">Stripe payout coverage</a><br>Film still from <a href="https://studio.blender.org/films/spring/">Spring, Blender Studio</a>.</p>
+      </figure>
+    </div>
+  </section>
+
+  <section class="slide" id="billing" aria-labelledby="billing-title">
+    <div class="billing-layout">
+      <h2 id="billing-title">Follow eleven seconds.</h2>
+      <p class="lead">One sandbox viewing, from play to payment.</p>
+      <ol class="flow">
+        <li><b>$0</b><strong>Save a card</strong><span>Stripe Elements + SetupIntents</span></li>
+        <li><b>11.9 s</b><strong>Watch a film</strong><span>Mux Player → Django usage events</span></li>
+        <li><b>11 × $1</b><strong>Price the watch</strong><span>Django rounds down. Metronome prices each whole second.</span></li>
+        <li><b>$11.00</b><strong>Collect payment</strong><span>Metronome’s $10 threshold triggers Stripe Invoicing.</span></li>
+      </ol>
+      <p class="receipt-line"><strong>Paid ✓</strong> A verified Stripe webhook triggers the itemized email receipt.</p>
+      <a class="demo-link btn" href="{% url 'browse' %}">Open the live demo <span aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+
+  <nav class="controls flex items-center justify-between" aria-label="Presentation" hidden>
+    <p aria-live="polite" aria-atomic="true"><b data-position>1 / 4</b> <span data-name>The premise</span></p>
+    <div class="flex items-center gap-2">
+      <button class="btn nav-key" type="button" data-prev aria-label="Previous slide">←</button>
+      <button class="btn nav-key" type="button" data-next aria-label="Next slide">→</button>
+    </div>
+  </nav>
+</main>
+</body>
+</html>

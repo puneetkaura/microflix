@@ -21,6 +21,11 @@ urlpatterns = [
     path("webhooks/stripe/", stripe_webhook, name="stripe_webhook"),
     path("webhooks/metronome/", metronome_webhook, name="metronome_webhook"),
     path("architecture/", catalog.architecture, name="architecture"),
+    path(
+        "demo/slide-deck",
+        TemplateView.as_view(template_name="pitch/deck.html"),
+        name="pitch_deck",
+    ),
     path("browse/", catalog.browse, name="browse"),
     path("browse/ratings/", catalog.browse_ratings, name="browse_ratings"),
     path("browse/rate/<slug:slug>/", catalog.rate_film, name="rate_film"),
