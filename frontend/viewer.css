@@ -235,12 +235,22 @@
 .film-play { position: absolute; inset: 0; z-index: 2; border-radius: inherit; cursor: pointer; }
 .viewer .film-play:focus-visible { outline-offset: -4px; }
 .film-card:has(.film-play:is(:hover, :focus-visible)) { border-color: var(--color-primary); }
-.rating-row :is(form, a) { position: relative; z-index: 3; }
+.rating-row :is([data-rate], a) { position: relative; z-index: 3; }
 .trending-ribbon { position: absolute; top: .8rem; left: 0; z-index: 1; padding: .25rem .95rem .25rem .65rem; background: #ffd098; color: #221507; font-size: .8rem; font-weight: 750; clip-path: polygon(0 0, 100% 0, 91% 50%, 100% 100%, 0 100%); }
 
 .rating-row { margin-top: auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .35rem; padding: .55rem 1.2rem .8rem; border-top: 1px solid #39383b; font-size: .875rem; }
 .rating-row b { color: #ffc786; }
-.rating-row select { background: #252329; padding: .35rem; border-radius: .35rem; }
+.star-dialog { margin: auto; width: min(21rem, calc(100vw - 2rem)); padding: 1.5rem; color: inherit; background: var(--color-base-200); border: 1px solid var(--color-base-300); border-radius: 1rem; }
+.star-dialog::backdrop { background: #08080abf; }
+.star-dialog h2 { font-weight: 700; font-size: 1.3rem; }
+.star-dialog .close-rating { float: right; }
+#rating-film, .rating-feedback { color: var(--quiet); font-size: .92rem; }
+.star-meter { display: flex; margin: 1rem 0 .5rem; width: min(100%, 16rem); }
+.star-meter button { position: relative; overflow: hidden; flex: 1; height: 3rem; cursor: pointer; }
+.star-meter button::before { content: ""; position: absolute; top: .2rem; left: 0; width: 200%; height: 2.6rem; background: #73737d; clip-path: polygon(50% 4%, 62% 35%, 96% 38%, 69% 60%, 78% 94%, 50% 75%, 22% 94%, 31% 60%, 4% 38%, 38% 35%); }
+.star-meter button:nth-child(even)::before { left: -100%; }
+.star-meter button.filled::before { background: var(--color-primary); }
+.viewer .star-meter button:focus-visible { outline-offset: -2px; }
 .vote-status:not(:empty) { width: 100%; }
 .watch-receipt { position: relative; max-width: 28rem; border: 1px solid #66513e; border-radius: 1rem; margin-top: 1.4rem; padding: 1.4rem; background: #232020; }
 .watch-receipt h2 { font-size: 1.4rem; font-weight: 700; }

@@ -38,7 +38,8 @@ class Film(models.Model):
     categories = models.ManyToManyField(Category, blank=True, related_name="films")
     is_trending = models.BooleanField(default=False)
     cents_per_second = models.PositiveSmallIntegerField(
-        default=1, validators=[MinValueValidator(1)],
+        default=1,
+        validators=[MinValueValidator(1)],
     )
     title = models.CharField(max_length=200)
     slug = models.SlugField(unique=True)
@@ -102,19 +103,23 @@ class Film(models.Model):
         return f"{minutes}m {seconds:02}s" if minutes else f"{seconds} seconds"
 
 
+STAR_SCORES = tuple(Decimal(n) / 2 for n in range(1, 11))
+
+
 class FilmRating(models.Model):
     film = models.ForeignKey(Film, on_delete=models.CASCADE, related_name="ratings")
     viewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    score = models.PositiveSmallIntegerField()
+    score = models.DecimalField(max_digits=2, decimal_places=1)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["film", "viewer"], name="one_rating_per_viewer",
+                fields=["film", "viewer"],
+                name="one_rating_per_viewer",
             ),
             models.CheckConstraint(
-                condition=models.Q(score__gte=1, score__lte=5),
-                name="film_rating_one_to_five",
+                condition=models.Q(score__in=STAR_SCORES),
+                name="film_rating_half_star_steps",
             ),
         ]
 

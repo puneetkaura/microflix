@@ -15,6 +15,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import make_password
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import Max
+from django.db.models import Q
 from django.http import HttpResponseNotFound
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
@@ -29,6 +31,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.http import require_POST
 
+from microflix.films.models import STAR_SCORES
 from microflix.films.models import Film
 from microflix.films.models import FilmRating
 from microflix.playback import player_url
@@ -200,13 +203,21 @@ def browse(request):
             pk=receipt_id,
             offer__user=request.user,
         )
+    films = (
+        Film.rated_films()
+        .prefetch_related("categories")
+        .order_by("-is_trending", "-pk")
+    )
+    if request.user.is_authenticated:
+        films = films.annotate(
+            viewer_score=Max("ratings__score", filter=Q(ratings__viewer=request.user)),
+        )
     return render(
         request,
         "pages/browse.html",
         {
-            "films": Film.rated_films()
-            .prefetch_related("categories")
-            .order_by("-is_trending", "-pk"),
+            "films": films,
+            "star_scores": STAR_SCORES,
             "receipt": receipt,
             "offer": ViewingOffer.objects.filter(user=request.user).first()
             if request.user.is_authenticated
@@ -230,9 +241,16 @@ def browse_ratings(request):
 @require_POST
 @transaction.atomic
 def rate_film(request, slug):
-    score = request.POST.get("score", "")
-    if score not in {"1", "2", "3", "4", "5"}:
-        return JsonResponse({"error": "Choose from one to five stars."}, status=400)
+    try:
+        score = forms.DecimalField(max_digits=2, decimal_places=1).clean(
+            request.POST.get("score"),
+        )
+    except forms.ValidationError:
+        score = None
+    if score not in STAR_SCORES:
+        return JsonResponse(
+            {"error": "Choose a half or whole star between ½ and 5."}, status=400,
+        )
     film = get_object_or_404(
         Film.objects.select_for_update(),
         slug=slug,
@@ -241,7 +259,7 @@ def rate_film(request, slug):
     FilmRating.objects.update_or_create(
         film=film,
         viewer=request.user,
-        defaults={"score": int(score)},
+        defaults={"score": score},
     )
     if request.headers.get("Accept") == "application/json":
         return JsonResponse({"rating": str(Film.rated_films().get(pk=film.pk).rating)})
