@@ -50,8 +50,7 @@
   justify-content: center;
   padding: 3rem 2.5rem;
 }
-.entry-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.75rem; }
-.entry-brand { color: var(--quiet); font-size: .95rem; letter-spacing: .12em; text-transform: uppercase; }
+.entry-brand { margin-bottom: 1.75rem; color: var(--quiet); font-size: .95rem; letter-spacing: .12em; text-transform: uppercase; }
 .welcome h1 { margin-bottom: 1.1rem; font-size: clamp(2.2rem, 4.5vw, 3.4rem); font-weight: 800; line-height: 1.08; letter-spacing: -.03em; }
 @font-face {
   font-family: Kalam;
@@ -66,6 +65,7 @@
 .headline-edit s { color: var(--quiet); text-decoration-color: #ff7187; text-decoration-thickness: .06em; }
 .intro { margin-bottom: 2.2rem; color: var(--quiet); font-size: 1.15rem; line-height: 1.55; }
 .entry { width: 100%; max-width: 360px; }
+.entry .entry-browse { margin-top: .75rem; width: 100%; min-height: 2.75rem; height: auto; padding: .65rem; border-radius: 12px; text-align: center; }
 .fields { display: grid; gap: .75rem; }
 .fields .input, .fields .primary { width: 100%; height: auto; min-height: 0; padding: .95rem 1.15rem; border-radius: 12px; line-height: normal; box-shadow: none; }
 .fields .input { border: 1px solid #27272a; background: #111; color: white; font-size: 1rem; }

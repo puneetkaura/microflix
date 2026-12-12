@@ -5,10 +5,7 @@
 {% block body %}
   <main class="viewer entrance" data-theme="night" aria-labelledby="headline">
     <section class="welcome">
-      <div class="entry-nav">
-        <p class="entry-brand">Microflix</p>
-        <a class="btn btn-outline btn-sm rounded-full" href="{% url 'browse' %}">Browse without login</a>
-      </div>
+      <p class="entry-brand">Microflix</p>
       <h1 id="headline">
         Watch movies.
         <span class="headline-rate">Pay by
@@ -33,6 +30,7 @@
           </div>
         {% endif %}
         <p id="error" role="alert" {% if not error %}hidden{% endif %}>{{ error }}</p>
+        <a class="entry-browse btn btn-outline" href="{% url 'browse' %}">Browse collection, no login required.</a>
         {% if pending %}
           <div class="secondary flex flex-wrap gap-1">
             <button class="btn btn-ghost btn-sm rounded-full min-h-11" name="action" value="change" formnovalidate>Change email</button>
