@@ -85,15 +85,23 @@
 
   <section class="slide" id="billing" aria-labelledby="billing-title">
     <div class="billing-layout">
-      <h2 id="billing-title">One hour. One cent.</h2>
-      <p class="lead">Say a creator charges 1¢ per hour. One hour takes a viewer’s $9.99 balance to $10.</p>
-      <ol class="flow">
-        <li><b>$9.99</b><strong>Prior usage</strong><span>Earlier viewing is still unbilled.</span></li>
-        <li><b>1 hour</b><strong>Press play</strong><span>Mux Player records 3,600 seconds of viewing.</span></li>
-        <li><b>+1¢</b><strong>Price this watch</strong><span>Metronome adds one cent to the viewer’s bill.</span></li>
-        <li><b>$10.00</b><strong>Charge the card</strong><span>Stripe collects the accumulated usage in one payment.</span></li>
-      </ol>
-      <p class="receipt-line">After Stripe confirms payment, the viewer gets an itemized receipt.</p>
+      <h2 id="billing-title">$0 to start. Billed at $10.</h2>
+      <div class="billing-story">
+        <ol class="billing-steps">
+          <li><strong>Sign in and save a card</strong><p>Log in with your email. Save your card with Stripe. There’s no signup charge.</p></li>
+          <li><strong>See the price before you play</strong><p>Browse creator-set rates, from free to 1¢ per hour or $1 per hour.</p></li>
+          <li><strong>Watch your bill add up</strong><p>After each watch, see its cost. Metronome adds it to your unbilled total.</p></li>
+        </ol>
+        <figure class="billing-example">
+          <figcaption>When your viewing reaches $10</figcaption>
+          <dl>
+            <div><dt>Earlier viewing</dt><dd>$9.00</dd></div>
+            <div><dt>This watch · 1 hour at $1/hour</dt><dd>+$1.00</dd></div>
+            <div class="card-charge"><dt>One card charge</dt><dd>$10.00</dd></div>
+          </dl>
+          <p>Metronome triggers the invoice. Stripe charges your saved card. Your itemized receipt arrives by email.</p>
+        </figure>
+      </div>
       <a class="demo-link btn" href="{% url 'browse' %}">Try the accelerated sandbox demo <span aria-hidden="true">↗</span></a>
     </div>
   </section>
