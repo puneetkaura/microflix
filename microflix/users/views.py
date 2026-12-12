@@ -19,6 +19,7 @@ from django.views.generic import RedirectView
 from django.views.generic import UpdateView
 
 from microflix.metronome.history import usage_context
+from microflix.stripe_billing.card_setup import viewing_threshold
 from microflix.users.models import User
 
 if TYPE_CHECKING:
@@ -85,6 +86,7 @@ def viewer_profile(request):
             "setup": setup,
             "generation": setup.generation if setup else uuid4(),
             "public_key": settings.STRIPE_PUBLISHABLE_KEY,
+            "viewing_threshold": viewing_threshold(),
             "endpoint": reverse("viewer_card_setup"),
             "name_form": form, "saved": request.GET.get("saved") == "1",
             **usage_context(request.user, request.GET.get("page")),

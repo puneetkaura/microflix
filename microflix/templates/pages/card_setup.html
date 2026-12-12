@@ -3,22 +3,18 @@
 {% block title %}Payment method · Microflix{% endblock title %}
 {% block javascript %}<script defer src="{% static 'js/card-setup.js' %}"></script>{% endblock javascript %}
 {% block viewer_content %}
-  <main class="mx-auto w-full max-w-lg px-5 pt-6 pb-12 sm:pt-12">
-    <ol aria-label="Getting started" class="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold">
-      <li class="text-emerald-300">✓ Signed in</li>
-      <li aria-current="step"><span aria-hidden="true" class="mr-2 text-zinc-500">/</span> Payment method</li>
-      <li class="text-zinc-400"><span aria-hidden="true" class="mr-2">/</span> Watch</li>
-    </ol>
+  <main class="payment-page">
     {% if setup.payment_method_id %}
-      <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Use your saved card</h1>
-      <p class="mt-3 text-base-content/75">Your Stripe test card is ready for this session.</p>
-      <form action="{{ endpoint }}" method="post" class="mt-6">
-        {% csrf_token %}
-        <input type="hidden" name="generation" value="{{ generation }}" />
-        <button class="btn btn-primary min-h-11 rounded-full" name="action" value="continue">Continue with saved card</button>
-      </form>
+      <div class="payment-saved">
+        <h1>Use your saved card</h1>
+        <p>Your Stripe test card is ready for this session.</p>
+        <form action="{{ endpoint }}" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="generation" value="{{ generation }}" />
+          <button class="btn btn-primary min-h-11 rounded-full" name="action" value="continue">Continue with saved card</button>
+        </form>
+      </div>
     {% else %}
-      <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Add your test card</h1>
       {% include "pages/test_card_form.html" %}
     {% endif %}
   </main>

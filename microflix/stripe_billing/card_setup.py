@@ -34,6 +34,11 @@ def needs_card(request):
     )
 
 
+def viewing_threshold():
+    cents = settings.METRONOME_THRESHOLD_CENTS
+    return f"{cents / 100:.2f}".removesuffix(".00") if cents else ""
+
+
 def setup_url(film=None, *, usage=False):
     query = {"watch": film.slug} if film else {}
     if usage:
@@ -130,6 +135,7 @@ def card_setup(request):
                 "destination": destination,
                 "endpoint": setup_url(film, usage=usage),
                 "public_key": settings.STRIPE_PUBLISHABLE_KEY,
+                "viewing_threshold": viewing_threshold(),
             },
         )
     if request.POST.get("action") == "continue":

@@ -119,7 +119,7 @@ def test_reset_repeats_card_setup_and_ignores_previous_intent(
     assert login.url == "/profile/card/"
     setup = ViewerCardSetup.objects.get()
     assert setup.viewer != staff
-    assert b"Add a test card" in client.get(login.url).content
+    assert b"Add the Stripe test card" in client.get(login.url).content
     provider = Mock()
     monkeypatch.setattr(
         "microflix.stripe_billing.card_setup.stripe.StripeClient", lambda key: provider,
@@ -145,7 +145,7 @@ def test_reset_repeats_card_setup_and_ignores_previous_intent(
     client.post("/logout/")
     client.post("/", {"action": "send", "email": staff.email})
     response = client.post("/", {"action": "verify", "code": "1234"}, follow=True)
-    assert b"Add your test card" in response.content
+    assert b"Nothing due now." in response.content
     setup.refresh_from_db()
     assert not setup.payment_method_id
     assert str(setup.generation) != fields["generation"]

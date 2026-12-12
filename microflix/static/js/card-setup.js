@@ -1,16 +1,25 @@
 const form = document.querySelector("[data-card-setup]");
 if (form) {
   const status = form.querySelector("[data-status]");
-  const spinner = form.querySelector("[data-spinner]");
-  const manual = form.querySelector('[value="manual"]');
-  const actions = form.querySelector("[data-actions]");
+  const save = form.querySelector("[data-save]");
+  const helper = form.querySelector("[data-test-card]");
   const next = form.querySelector("[data-continue]");
-  const preview = form.querySelector("[data-preview]");
-  const number = form.querySelector("[data-number]");
-  const brand = form.querySelector("[data-brand]");
-  const field = form.querySelector("[data-element]");
+  const entry = form.querySelector("[data-entry]");
+  const fields = new Map();
   let stripe;
-  let elements;
+  let ready = false;
+  let saving = false;
+  let saved = false;
+
+  function message(text, state = "") {
+    status.textContent = text;
+    status.dataset.state = state;
+  }
+
+  function updateButtons() {
+    helper.disabled = saving || saved;
+    save.disabled = saving || saved || !ready;
+  }
 
   async function request(action) {
     const data = new FormData(form);
@@ -21,98 +30,114 @@ if (form) {
       throw new Error("Please sign in again.");
     }
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Refresh and try again.");
+    if (!response.ok) throw new Error(result.error || "Something interrupted card setup. Please try again.");
     return result;
   }
 
-  function complete(result) {
-    actions.hidden = true;
-    field.hidden = true;
+  function complete(result, usedHelper) {
+    if (!result.next) throw new Error("Stripe is still confirming your card. Please try again.");
+    saved = true;
+    entry.hidden = true;
+    helper.hidden = true;
     next.href = form.hasAttribute("data-inline") ? location.pathname + "#usage" : result.next;
     next.hidden = false;
-    status.textContent = "✓ Test card saved with Stripe. Charged $0.00.";
-    status.className = "text-sm font-semibold text-emerald-300";
-    next.focus({preventScroll: true});
+    message(usedHelper ? "Test Visa ending in 4242 saved. You paid $0." : "Your card is saved. You paid $0.", "success");
+    next.focus();
   }
 
-  async function fillVisa() {
-    preview.hidden = false;
-    field.hidden = true;
-    brand.textContent = "Visa · Stripe sandbox";
-    const groups = ["••••", "••••", "••••", "••••"];
-    for (let i = 0; i < groups.length; i++) {
-      groups[i] = "4242";
-      number.textContent = groups.join(" ");
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-        await new Promise(resolve => setTimeout(resolve, 85));
-    }
-  }
-
-  async function saveVisa() {
-    status.textContent = "Preparing your test Visa…";
-    const [setup] = await Promise.all([request("start"), fillVisa()]);
-    if (setup.next) { complete(setup); return; }
-    status.textContent = "Saving Visa ending in 4242 with Stripe…";
-    const result = await request("test_visa");
-    if (!result.next) throw new Error("Stripe has not confirmed this card yet.");
-    complete(result);
-  }
-
-  async function openCardFields() {
-    if (!form.dataset.key.startsWith("pk_test_")) throw new Error("Stripe test mode is unavailable.");
-    if (!window.Stripe) {
-      await new Promise((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = "https://js.stripe.com/clover/stripe.js";
-        script.onload = resolve;
-        script.onerror = () => reject(new Error("Couldn’t load Stripe. Try Add a test card."));
-        document.head.append(script);
-      });
-    }
-    const result = await request("start");
-    if (result.next) { complete(result); return; }
+  function mountFields() {
     stripe = window.Stripe(form.dataset.key);
-    elements = stripe.elements({clientSecret: result.client_secret, appearance: {theme: "night"}});
-    elements.create("payment").mount(field);
-    manual.textContent = "Save entered card";
-    status.textContent = "Use sandbox card details only.";
+    const elements = stripe.elements();
+    const mounted = new Set();
+    const slots = form.querySelectorAll("[data-stripe-field]");
+    const style = {
+      base: {
+        color: "#faf8f3", fontFamily: "Arial, sans-serif", fontSize: "16px",
+        lineHeight: "22px", "::placeholder": {color: "#8e8b96"},
+      },
+      invalid: {color: "#ffabb6"},
+    };
+    for (const slot of slots) {
+      const type = slot.dataset.stripeField;
+      const options = {style, placeholder: ""};
+      if (type === "cardNumber") options.disableLink = true;
+      const element = elements.create(type, options);
+      fields.set(type, element);
+      element.on("ready", () => {
+        mounted.add(type);
+        if (mounted.size === slots.length) {
+          ready = true;
+          updateButtons();
+          if (!saving && !saved) message("");
+        }
+      });
+      element.on("change", event => {
+        if (!saving && !saved) message(event.error?.message || "", event.error ? "error" : "");
+      });
+      element.mount(slot);
+    }
   }
 
-  form.addEventListener("submit", async event => {
-    event.preventDefault();
-    if (form.getAttribute("aria-busy") === "true") return;
-    form.setAttribute("aria-busy", "true");
-    spinner.hidden = false;
-    const buttons = actions.querySelectorAll("button");
-    buttons.forEach(button => button.disabled = true);
-    status.className = "text-sm font-medium text-base-content/80";
+  async function loadFields() {
+    const help = "Card fields couldn’t load. Refresh the page or use the Stripe test card.";
     try {
-      if (event.submitter?.value !== "manual") await saveVisa();
-      else if (!elements || field.hidden) {
-        status.textContent = "Opening Stripe…";
-        preview.hidden = true;
-        field.hidden = false;
-        if (!elements) await openCardFields();
-        else status.textContent = "Use sandbox card details only.";
+      if (!form.dataset.key.startsWith("pk_test_")) throw new Error(help);
+      if (!window.Stripe) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://js.stripe.com/clover/stripe.js";
+          script.onload = resolve;
+          script.onerror = () => reject(new Error(help));
+          document.head.append(script);
+        });
+      }
+      if (!saved) mountFields();
+    } catch {
+      if (!saving && !saved) message(help, "error");
+    }
+  }
+
+  async function saveCard(usedHelper) {
+    if (saving || saved || (!usedHelper && !ready)) return;
+    saving = true;
+    updateButtons();
+    message(usedHelper ? "Adding Stripe test Visa ending in 4242…" : "Saving your card with Stripe…");
+    try {
+      if (usedHelper) {
+        complete(await request("test_visa"), true);
       } else {
-        status.textContent = "Confirming your card with Stripe…";
-        const result = await stripe.confirmSetup({elements, redirect: "if_required",
-          confirmParams: {return_url: form.action}});
-        if (result.error) throw new Error(result.error.message);
-        complete(await request("finish"));
+        const setup = await request("start");
+        if (setup.next) {
+          complete(setup, false);
+        } else {
+          const confirmation = await stripe.confirmCardSetup(setup.client_secret, {
+            payment_method: {card: fields.get("cardNumber")},
+          });
+          if (confirmation.error) throw new Error(confirmation.error.message);
+          complete(await request("finish"), false);
+        }
       }
     } catch (error) {
-      status.className = "text-sm font-medium text-rose-300";
-      status.textContent = error.message || "Couldn’t confirm the card. Try again.";
+      message(error.message || "Couldn’t save this card. Please try again.", "error");
     } finally {
-      spinner.hidden = true;
-      form.removeAttribute("aria-busy");
-      buttons.forEach(button => button.disabled = false);
+      saving = false;
+      updateButtons();
     }
+  }
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    saveCard(false);
   });
+  helper.addEventListener("click", () => saveCard(true));
 
   if (new URLSearchParams(location.search).has("setup_intent_client_secret")) {
     history.replaceState(null, "", form.action);
-    request("finish").then(complete).catch(error => status.textContent = error.message);
+    request("finish").then(result => complete(result, false)).catch(async error => {
+      await loadFields();
+      message(error.message, "error");
+    });
+  } else {
+    loadFields();
   }
 }
