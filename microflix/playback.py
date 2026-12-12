@@ -32,5 +32,5 @@ def player_url(*, playback_id, duration_seconds, autoplay=False):
     }
     params = {"player": "mux-player", **tokens}
     if autoplay:
-        params["autoplay"] = "true"
+        params["autoplay"] = "any"
     return f"https://player.mux.com/{playback_id}?{urlencode(params)}"

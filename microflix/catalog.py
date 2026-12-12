@@ -249,11 +249,17 @@ def rate_film(request, slug):
 
 
 @never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
 def film_detail(request, slug):
     film = get_object_or_404(Film, published=True, slug=slug)
     if not request.user.is_authenticated:
         return redirect(reverse("home", query={"watch": film.slug}))
     context = wallet_context(request, "film_detail")
+    offer = context["offer"]
+    context["start_player"] = not (context["notice"] or context["fund"]) and (
+        request.method == "POST"
+        or (offer and offer.remaining_ms and not offer.paid_playback)
+    )
     return render(
         request,
         "pages/film_detail.html",

@@ -24,19 +24,24 @@
       <h2 class="mb-4 text-2xl font-semibold tracking-tight" id="collection">Film collection</h2>
       <div class="catalog-grid" data-ratings-url="{% url 'browse_ratings' %}">
       {% for film in films %}
-      <article class="card overflow-hidden border border-white/10 bg-base-200" data-film="{{ film.slug }}">
-      <a href="{% if request.user.is_authenticated %}{% url 'film_detail' film.slug %}{% else %}?play={{ film.slug }}#sign-in{% endif %}" class="film-card block">
+      <article class="card film-card overflow-hidden border border-white/10 bg-base-200" data-film="{{ film.slug }}">
         {% if film.is_trending %}<span class="trending-ribbon">Trending</span>{% endif %}
         {% if film.poster %}<img class="film-cover" src="{{ film.poster }}" alt="" />{% endif %}
         <div class="card-body flex-row flex-wrap items-center justify-between gap-3 p-5">
           <div>
             <h3 class="card-title">{{ film.title }}</h3>
             <p class="text-sm text-base-content/70">{{ film.duration }}{% for category in film.categories.all %} · {{ category.name }}{% endfor %}</p>
-            <p class="text-sm">{{ film.cents_per_second }}¢/sec after free time</p>
+            <p class="text-sm" id="rate-{{ film.pk }}">{{ film.cents_per_second }}¢/sec after free time</p>
           </div>
-          <p class="badge badge-soft badge-primary flex-none">Play film</p>
+          <span class="btn btn-primary rounded-full" aria-hidden="true">▶ Play</span>
         </div>
-      </a>
+      {% if request.user.is_authenticated %}
+        <form method="post" action="{% url 'film_detail' film.slug %}">{% csrf_token %}
+          <button class="film-play" type="submit" aria-label="Play {{ film.title }}" aria-describedby="rate-{{ film.pk }}"></button>
+        </form>
+      {% else %}
+        <a class="film-play" href="?play={{ film.slug }}#sign-in" aria-label="Play {{ film.title }}" aria-describedby="rate-{{ film.pk }}"></a>
+      {% endif %}
       <div class="rating-row">
         <span aria-label="Average score"><b aria-hidden="true">★</b> <strong data-score>{{ film.rating }}</strong> / 5</span>
         {% if request.user.is_authenticated %}

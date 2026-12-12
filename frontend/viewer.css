@@ -232,6 +232,10 @@
 .offer-panel p { margin: .35rem 0 1rem; color: var(--quiet); }
 
 .film-card { position: relative; }
+.film-play { position: absolute; inset: 0; z-index: 2; border-radius: inherit; cursor: pointer; }
+.viewer .film-play:focus-visible { outline-offset: -4px; }
+.film-card:has(.film-play:is(:hover, :focus-visible)) { border-color: var(--color-primary); }
+.rating-row :is(form, a) { position: relative; z-index: 3; }
 .trending-ribbon { position: absolute; top: .8rem; left: 0; z-index: 1; padding: .25rem .95rem .25rem .65rem; background: #ffd098; color: #221507; font-size: .8rem; font-weight: 750; clip-path: polygon(0 0, 100% 0, 91% 50%, 100% 100%, 0 100%); }
 
 .rating-row { margin-top: auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .35rem; padding: .55rem 1.2rem .8rem; border-top: 1px solid #39383b; font-size: .875rem; }
