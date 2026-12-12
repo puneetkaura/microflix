@@ -25,7 +25,7 @@
                 {% if film.duration_seconds %}<p class="catalog-full-price">${{ film.full_watch_price|floatformat:2 }} for the full clip</p>{% endif %}
               {% else %}<p class="catalog-price free-price">Free</p>{% endif %}
             </div>
-            <span class="btn btn-outline rounded-full" aria-hidden="true">▶ Play</span>
+            <span class="btn btn-outline rounded-full" aria-hidden="true">{% if request.user.is_authenticated %}▶ Play{% else %}Login{% endif %}</span>
           </div>
         </div>
       {% if request.user.is_authenticated %}
@@ -33,7 +33,7 @@
           <button class="film-play" type="submit" aria-label="Play {{ film.title }}" aria-describedby="rate-{{ film.pk }}"></button>
         </form>
       {% else %}
-        <a class="film-play" href="?play={{ film.slug }}#sign-in" aria-label="Play {{ film.title }}" aria-describedby="rate-{{ film.pk }}"></a>
+        <a class="film-play" href="{% url 'home' %}?watch={{ film.slug }}" aria-label="Login to watch {{ film.title }}" aria-describedby="rate-{{ film.pk }}"></a>
       {% endif %}
       <div class="rating-row">
         {% if request.user.is_authenticated %}
