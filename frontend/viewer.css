@@ -53,6 +53,17 @@
 .entry-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.75rem; }
 .entry-brand { color: var(--quiet); font-size: .95rem; letter-spacing: .12em; text-transform: uppercase; }
 .welcome h1 { margin-bottom: 1.1rem; font-size: clamp(2.2rem, 4.5vw, 3.4rem); font-weight: 800; line-height: 1.08; letter-spacing: -.03em; }
+@font-face {
+  font-family: Kalam;
+  src: url("../fonts/kalam/latin-700.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+.headline-rate { display: flex; flex-wrap: wrap; align-items: end; gap: 0 .22em; font-size: .9em; }
+.headline-edit { display: inline-grid; justify-items: center; }
+.headline-seconds { font: 700 .86em/1.05 Kalam, cursive; letter-spacing: 0; color: #ff7187; transform: rotate(-5deg); }
+.headline-edit s { color: var(--quiet); text-decoration-color: #ff7187; text-decoration-thickness: .06em; }
 .intro { margin-bottom: 2.2rem; color: var(--quiet); font-size: 1.15rem; line-height: 1.55; }
 .entry { width: 100%; max-width: 360px; }
 .fields { display: grid; gap: .75rem; }

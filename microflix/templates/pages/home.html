@@ -9,7 +9,12 @@
         <p class="entry-brand">Microflix</p>
         <a class="btn btn-outline btn-sm rounded-full" href="{% url 'browse' %}">Browse without login</a>
       </div>
-      <h1 id="headline">Watch movies.<br />Pay by the second.</h1>
+      <h1 id="headline">
+        Watch movies.
+        <span class="headline-rate">Pay by
+          <span class="headline-edit"><span class="headline-seconds">seconds</span><s aria-hidden="true">subscription</s></span>
+        </span>
+      </h1>
       <p class="intro">Browse for free. Add $5 or more to unlock your first 3 hours of viewing. No subscription.</p>
       <form class="entry" method="post" action="{{ home_url }}">
         {% csrf_token %}
