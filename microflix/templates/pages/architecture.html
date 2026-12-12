@@ -1,8 +1,6 @@
 {% extends "pages/viewer_base.html" %}
 {% block title %}Architecture · Microflix{% endblock title %}
-{% block body %}
-  <div class="viewer" data-theme="night">
-    <header class="viewer-bar"><span class="wordmark">Microflix</span></header>
+{% block viewer_content %}
     <main class="architecture">
       <h1>Architecture</h1>
       <p class="arch-intro">Django handles sign-in and wallet access. The viewer pays through Stripe and streams video directly from Mux.</p>
@@ -44,5 +42,4 @@
         <p class="arch-note">For the 15-second demo film, each new second watched would cost 1¢, up to 15¢ per viewing. Skips would be free. Resume would keep the same cap. Choosing <strong>Watch again</strong> would start a new paid viewing.</p>
       </section>
     </main>
-  </div>
-{% endblock body %}
+{% endblock viewer_content %}

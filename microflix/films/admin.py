@@ -1,11 +1,24 @@
 from django.contrib import admin
 
+from .models import Category
 from .models import Film
+
+admin.site.register(Category)
 
 
 @admin.register(Film)
 class FilmAdmin(admin.ModelAdmin):
-    list_display = ("title", "uploader", "published")
+    list_display = (
+        "title",
+        "uploader",
+        "is_trending",
+        "published",
+        "cents_per_second",
+        "base_rating",
+    )
+    list_filter = ("is_trending", "categories", "published")
+    list_editable = ("is_trending",)
+    filter_horizontal = ("categories",)
     readonly_fields = ("uploader",)
     prepopulated_fields = {"slug": ("title",)}
 

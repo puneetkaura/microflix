@@ -33,7 +33,7 @@
       <h2 id="fund-title">You’re all set{% if request.user.name %}, {{ request.user.name }}{% endif %}.</h2>
       <p><strong>${{ top_up.dollars|floatformat:2 }} added.</strong> Your balance is <strong>${{ balance|floatformat:2 }}</strong>.</p>
       {% if offer.top_up_id == top_up.pk %}<p>Your 3 free viewing hours are unlocked.</p>{% endif %}
-      {% if destination == 'film_detail' and offer.remaining_ms %}
+      {% if destination == 'film_detail' and offer.remaining_ms or destination == 'film_detail' and offer.paid_playback %}
         <button class="btn btn-primary rounded-full" type="button" data-play>Play video</button>
       {% else %}<a class="btn btn-primary rounded-full" href="{% url 'browse' %}">Browse films</a>{% endif %}
     {% elif notice == 'pending' %}
@@ -50,5 +50,6 @@
       <a class="btn btn-primary rounded-full" href="?fund=1">Try another top-up</a>
       <button class="btn btn-ghost rounded-full" data-dismiss type="button">Maybe later</button>
     {% endif %}
+    <div class="sheet-logout">{% include "components/logout.html" %}</div>
   </div>
 </dialog>

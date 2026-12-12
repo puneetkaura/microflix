@@ -1,24 +1,54 @@
 {% extends "pages/viewer_base.html" %}
 {% load static %}
 {% block title %}Browse · Microflix{% endblock title %}
+{% block javascript %}<script defer src="{% static 'js/browse.js' %}"></script>{% endblock javascript %}
 {% block viewer_content %}
   <main class="directory">
     {% if request.user.name %}<p class="greeting">Welcome back, {{ request.user.name }}.</p>{% endif %}
     <h1>Browse</h1>
-    <section class="mt-9" aria-labelledby="trending">
-      <h2 class="mb-4 text-2xl font-semibold tracking-tight" id="trending">Trending</h2>
-      <div class="catalog-grid">
+    {% if offer %}<p class="demo-note">Free time left · {{ offer.time_left }}{% if offer.paid_playback %} · Then pay from your sandbox wallet at each film’s rate.{% endif %}</p>{% endif %}
+    {% if receipt %}
+      <section class="watch-receipt" aria-labelledby="receipt-title">
+        <a href="{% url 'browse' %}" aria-label="Dismiss viewing receipt" class="receipt-dismiss">×</a>
+        <p>Viewing receipt · Sandbox</p>
+        <h2 id="receipt-title">{{ receipt.film.title|default:"Viewing session" }}</h2>
+        <strong class="receipt-total">${{ receipt.charge|floatformat:2 }}</strong> deducted
+        <div class="usage-bar" aria-hidden="true"><span style="width:{{ receipt.free_percent }}%"></span></div>
+        <dl><dt>Watched</dt><dd>{{ receipt.watched_seconds|floatformat:1 }} s</dd>
+          <dt>Covered by free time</dt><dd>{{ receipt.free_seconds|floatformat:1 }} s</dd>
+          <dt>Paid viewing</dt><dd>{{ receipt.billed_seconds }} s × {{ receipt.rate_cents }}¢</dd>
+          {% if receipt.balance_after != None %}<dt>Wallet after viewing</dt><dd>${{ receipt.balance_after|floatformat:2 }}</dd>{% endif %}</dl>
+      </section>
+    {% endif %}
+    <section class="mt-9" aria-labelledby="collection">
+      <h2 class="mb-4 text-2xl font-semibold tracking-tight" id="collection">Film collection</h2>
+      <div class="catalog-grid" data-ratings-url="{% url 'browse_ratings' %}">
       {% for film in films %}
-      <a href="{% if request.user.is_authenticated %}{% url 'film_detail' film.slug %}{% else %}?play={{ film.slug }}#sign-in{% endif %}" class="film-card card overflow-hidden border border-white/10 bg-base-200">
+      <article class="card overflow-hidden border border-white/10 bg-base-200" data-film="{{ film.slug }}">
+      <a href="{% if request.user.is_authenticated %}{% url 'film_detail' film.slug %}{% else %}?play={{ film.slug }}#sign-in{% endif %}" class="film-card block">
+        {% if film.is_trending %}<span class="trending-ribbon">Trending</span>{% endif %}
         {% if film.poster %}<img class="film-cover" src="{{ film.poster }}" alt="" />{% endif %}
         <div class="card-body flex-row flex-wrap items-center justify-between gap-3 p-5">
           <div>
             <h3 class="card-title">{{ film.title }}</h3>
-            <p class="text-sm text-base-content/70">{{ film.duration }}</p>
+            <p class="text-sm text-base-content/70">{{ film.duration }}{% for category in film.categories.all %} · {{ category.name }}{% endfor %}</p>
+            <p class="text-sm">{{ film.cents_per_second }}¢/sec after free time</p>
           </div>
           <p class="badge badge-soft badge-primary flex-none">Play film</p>
         </div>
       </a>
+      <div class="rating-row">
+        <span aria-label="Average score"><b aria-hidden="true">★</b> <strong data-score>{{ film.rating }}</strong> / 5</span>
+        {% if request.user.is_authenticated %}
+          <form method="post" action="{% url 'rate_film' film.slug %}" data-vote>{% csrf_token %}
+            <label><span class="sr-only">Your rating for {{ film.title }}</span>
+              <select name="score" required><option value="">Your stars</option>{% for n in "12345" %}<option value="{{ n }}">{{ n }} / 5</option>{% endfor %}</select>
+            </label><button class="btn btn-ghost btn-sm">Rate</button>
+          </form>
+        {% else %}<a class="link" href="{% url 'home' %}">Log in to rate</a>{% endif %}
+        <small class="vote-status" role="status"></small>
+      </div>
+      </article>
       {% empty %}<p>New films are on the way.</p>{% endfor %}
       </div>
       {% if not request.user.is_authenticated and selected %}

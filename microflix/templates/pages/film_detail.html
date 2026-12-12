@@ -16,11 +16,11 @@
       {% if not offer %}{% include "pages/viewing_offer.html" %}
       {% else %}<p class="demo-note">Free viewing remaining · <span data-time-left>{{ offer.time_left }}</span></p>{% endif %}
     </div>
-    <div class="screen" id="screen" {% if offer.remaining_ms and not notice and not fund %}data-start-player{% endif %}>
+    <div class="screen" id="screen" {% if offer.remaining_ms and not offer.paid_playback and not notice and not fund %}data-start-player{% endif %}>
       {% if film.poster %}<img class="film-cover" src="{{ film.poster }}" alt="" />{% endif %}
-      <button type="button" class="play-overlay btn btn-primary rounded-full" data-play {% if not offer.remaining_ms %}hidden{% endif %}>Play {{ film.title }}</button>
+      <button type="button" class="play-overlay btn btn-primary rounded-full" data-play {% if not offer.remaining_ms and not offer.paid_playback %}hidden{% endif %}>Play {{ film.title }}{% if offer.paid_playback %} · {{ film.cents_per_second }}¢/sec after free time{% endif %}</button>
     </div>
-    {% if offer and not offer.remaining_ms %}<p>Your three free hours are used. Paid playback is coming later.</p>{% endif %}
+    {% if offer and not offer.remaining_ms and not offer.paid_playback %}<p>Your three free hours are used. Paid playback is coming later.</p>{% endif %}
     <form id="playback" action="{% url 'playback' film.slug %}" method="post">{% csrf_token %}</form>
     <p role="status" id="play-status"></p>
     {% include "pages/topup_dialog.html" %}

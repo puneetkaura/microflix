@@ -66,11 +66,12 @@ function meterPlayback(player, ticket, version) {
   let lastUpdate = performance.now();
   let watched = 0;
   let limit = ticket.remaining;
+  let freeLimit = ticket.free_ms;
   let lastAck = 0;
   let closed = false;
 
   function showTime() {
-    const seconds = Math.ceil(Math.max(0, limit - watched) / 1000);
+    const seconds = Math.ceil(Math.max(0, freeLimit - watched) / 1000);
     const pad = value => String(value).padStart(2, "0");
     const display = document.querySelector("[data-time-left]");
     if (display) display.textContent = Math.floor(seconds / 3600) + "h " +
@@ -100,13 +101,19 @@ function meterPlayback(player, ticket, version) {
       });
       if (!response.ok || response.redirected) throw new Error();
       const result = await response.json();
-      if (result.counted < lastAck) return;
+      if (result.counted < lastAck) return true;
       lastAck = result.counted;
+      freeLimit = Math.min(freeLimit, result.counted + result.free_ms);
+      for (const total of document.querySelectorAll("[data-balance]")) {
+        total.textContent = (result.balance_cents / 100).toLocaleString("en-US", {style: "currency", currency: "USD"});
+      }
       limit = Math.min(limit, result.counted + result.remaining);
       showTime();
-      if (watched >= limit) stop("Your three free hours are used. Paid playback is coming later.", false);
+      if (watched >= limit) stop("Viewing time is used. Close the player to see your receipt.", false);
+      return true;
     } catch {
-      stop("We lost your viewing session. Check your connection and press Play to reconnect.", true);
+      stop("Connection interrupted. Close the player to save your viewing receipt.", false);
+      return false;
     }
   }
 
@@ -136,7 +143,7 @@ function meterPlayback(player, ticket, version) {
       lastUpdate = now;
       if (watched >= limit) {
         sync();
-        stop("Your three free hours are used. Paid playback is coming later.", false);
+        stop("Viewing time is used. Close the player to see your receipt.", false);
       }
     } else if (data.event === "pause" || data.event === "ended") {
       playing = false;
@@ -144,6 +151,28 @@ function meterPlayback(player, ticket, version) {
     }
   }
 
+  // Settle the final cumulative update before showing the server-rendered receipt.
+  for (const link of document.querySelectorAll('a[href="' + new URL(ticket.receipt, location.href).pathname + '"]')) {
+    link.href = ticket.receipt;
+    link.addEventListener("click", async event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (!closed) stop("Saving your viewing receipt…", false);
+      if (await sync()) location.assign(ticket.receipt);
+      else feedback.textContent = "Couldn’t save the last seconds. Press Close to retry.";
+    });
+  }
+  document.addEventListener("submit", event => {
+    if (!event.target.matches("[data-logout]")) return;
+    if (!closed) stop("Saving viewing time…", false);
+    for (const [name, value] of Object.entries({viewing_session: ticket.session, watched: Math.floor(watched)})) {
+      const field = document.createElement("input");
+      field.type = "hidden";
+      field.name = name;
+      field.value = value;
+      event.target.append(field);
+    }
+  });
   const interval = setInterval(() => { if (playing || watched - lastAck >= 1) sync(); }, 3000);
   window.addEventListener("message", receive, options);
   window.addEventListener("pagehide", () => navigator.sendBeacon(ticket.usage, body()), options);

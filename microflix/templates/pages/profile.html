@@ -21,7 +21,6 @@
         </details>
         {% if saved %}<p class="save-notice" role="status">✓ Name saved</p>{% endif %}
       </div>
-      <form method="post" action="{% url 'viewer_logout' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm rounded-full min-h-11">Log out</button></form>
     </header>
     <div data-offer>
       {% if not offer %}{% include "pages/viewing_offer.html" %}
@@ -35,7 +34,7 @@
     <section id="billing" class="history" aria-labelledby="billing-title">
       <h2 id="billing-title">Billing</h2>
       <h3 class="font-semibold">Viewing charges</h3>
-      <p class="mb-6">Free viewing uses your welcome hours. Your dollar balance is available for future paid viewing.</p>
+      <p class="mb-6">{% if offer.paid_playback %}Sandbox viewing uses free time first, then your wallet at the rate shown on Browse.{% else %}Viewing uses your welcome hours. Close a film to see its receipt on Browse.{% endif %}</p>
       <h3 class="font-semibold">Recent top-ups</h3>
       <div data-history>
         {% for item in recent %}

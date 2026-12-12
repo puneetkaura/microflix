@@ -1,21 +1,61 @@
+from decimal import ROUND_HALF_UP
+from decimal import Decimal
+from secrets import randbelow
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.templatetags.static import static
 
 
+def initial_rating():
+    return Decimal(30 + randbelow(18)).scaleb(-1)
+
+
+class Category(models.Model):
+    name = models.CharField(max_length=80, unique=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name_plural = "categories"
+
+    def __str__(self):
+        return self.name
+
+
 class Film(models.Model):
+    base_rating = models.DecimalField(
+        max_digits=2,
+        decimal_places=1,
+        default=initial_rating,
+        validators=[
+            MinValueValidator(Decimal("3.0")),
+            MaxValueValidator(Decimal("4.7")),
+        ],
+    )
+    categories = models.ManyToManyField(Category, blank=True, related_name="films")
+    is_trending = models.BooleanField(default=False)
+    cents_per_second = models.PositiveSmallIntegerField(
+        default=1, validators=[MinValueValidator(1)],
+    )
     title = models.CharField(max_length=200)
     slug = models.SlugField(unique=True)
     uploader = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, editable=False,
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        editable=False,
     )
     source_credit = models.CharField(max_length=120, blank=True)
     source_url = models.URLField(blank=True)
     cover_url = models.URLField(blank=True)
     duration_seconds = models.PositiveIntegerField(default=0)
     mux_playback_id = models.CharField(
-        "Signed Mux playback ID", max_length=128, blank=True,
+        "Signed Mux playback ID",
+        max_length=128,
+        blank=True,
     )
     published = models.BooleanField(default=False)
 
@@ -29,6 +69,20 @@ class Film(models.Model):
         if self.published and not (self.playback_id and self.duration_seconds):
             message = "Add a signed playback ID and duration before publishing."
             raise ValidationError(message)
+
+    @classmethod
+    def rated_films(cls):
+        return cls.objects.filter(published=True).annotate(
+            votes=models.Count("ratings"),
+            points=models.Sum("ratings__score", default=0),
+        )
+
+    @property
+    def rating(self):
+        return ((self.base_rating + self.points) / (1 + self.votes)).quantize(
+            Decimal("0.1"),
+            rounding=ROUND_HALF_UP,
+        )
 
     @property
     def playback_id(self):
@@ -46,3 +100,23 @@ class Film(models.Model):
     def duration(self):
         minutes, seconds = divmod(self.duration_seconds, 60)
         return f"{minutes}m {seconds:02}s" if minutes else f"{seconds} seconds"
+
+
+class FilmRating(models.Model):
+    film = models.ForeignKey(Film, on_delete=models.CASCADE, related_name="ratings")
+    viewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    score = models.PositiveSmallIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["film", "viewer"], name="one_rating_per_viewer",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(score__gte=1, score__lte=5),
+                name="film_rating_one_to_five",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.film_id}: {self.score}/5"

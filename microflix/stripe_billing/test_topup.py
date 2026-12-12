@@ -88,3 +88,20 @@ def test_only_matching_paid_checkout_adds_dollars_once(client, monkeypatch, demo
     assert client.post(usage, {"watched": 2000}).json()["remaining"] == 0
     assert client.post(play).json() == {"exhausted": True}
     assert TopUp.balance(viewer) == row.dollars + second.dollars
+
+    # A demo account switches from its allowance to its prepaid test wallet.
+    offer.paid_playback = True
+    offer.remaining_ms = 10000
+    offer.save()
+    demo_film.cents_per_second = 3
+    demo_film.save()
+    ticket = client.post(play).json()
+    ViewingSession.objects.update(started_at=timezone.now() - timedelta(minutes=15))
+    expected_charge = 4 * demo_film.cents_per_second
+    for cumulative in (14000, 14000, 12000):
+        snapshot = client.post(ticket["usage"], {"watched": cumulative}).json()
+        assert snapshot["charge_cents"] == expected_charge
+        assert snapshot["balance_cents"] == 1500 - expected_charge
+    assert b"$0.12" in client.get(ticket["receipt"]).content
+    exhausted = client.post(ticket["usage"], {"watched": 800000}).json()
+    assert exhausted["balance_cents"] == exhausted["remaining"] == 0
