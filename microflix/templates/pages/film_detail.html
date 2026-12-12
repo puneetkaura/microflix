@@ -1,7 +1,7 @@
 {% extends "pages/viewer_base.html" %}
 {% load static %}
 {% block title %}{{ film.title }} · Microflix{% endblock title %}
-{% block javascript %}<script defer src="{% static 'js/wallet.js' %}"></script>{% endblock javascript %}
+{% block javascript %}<link rel="preconnect" href="https://player.mux.com" /><script defer src="{% static 'js/wallet.js' %}"></script>{% endblock javascript %}
 {% block viewer_content %}
   <main class="film-page">
     <div class="player-heading">
@@ -22,7 +22,8 @@
     </div>
     {% if offer and not offer.remaining_ms and not offer.paid_playback %}<p>Your three free hours are used. Paid playback is coming later.</p>{% endif %}
     <form id="playback" action="{% url 'playback' film.slug %}" method="post">{% csrf_token %}</form>
-    <p role="status" id="play-status"></p>
+    {% if initial_ticket %}{{ initial_ticket|json_script:"initial-ticket" }}{% endif %}
+    <p role="status" id="play-status">{{ player_error }}</p>
     {% include "pages/topup_dialog.html" %}
   </main>
 {% endblock viewer_content %}

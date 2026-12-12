@@ -26,14 +26,21 @@
       {% for film in films %}
       <article class="card film-card overflow-hidden border border-white/10 bg-base-200" data-film="{{ film.slug }}">
         {% if film.is_trending %}<span class="trending-ribbon">Trending</span>{% endif %}
-        {% if film.poster %}<img class="film-cover" src="{{ film.poster }}" alt="" />{% endif %}
-        <div class="card-body flex-row flex-wrap items-center justify-between gap-3 p-5">
+        {% if film.poster %}<img class="film-cover" src="{{ film.poster }}" decoding="async"{% if forloop.counter > 3 %} loading="lazy"{% endif %} alt="" />{% endif %}
+        <div class="card-body catalog-body">
           <div>
             <h3 class="card-title">{{ film.title }}</h3>
             <p class="text-sm text-base-content/70">{{ film.duration }}{% for category in film.categories.all %} · {{ category.name }}{% endfor %}</p>
-            <p class="text-sm" id="rate-{{ film.pk }}">{{ film.cents_per_second }}¢/sec after free time</p>
           </div>
-          <span class="btn btn-primary rounded-full" aria-hidden="true">▶ Play</span>
+          <div class="catalog-price-row">
+            <div id="rate-{{ film.pk }}">
+              {% if film.cents_per_second %}
+                <p class="catalog-price">{{ film.cents_per_second }}¢ <span>/ sec</span></p>
+                {% if film.duration_seconds %}<p class="catalog-full-price">${{ film.full_watch_price|floatformat:2 }} for the full clip</p>{% endif %}
+              {% else %}<p class="catalog-price free-price">Free</p>{% endif %}
+            </div>
+            <span class="btn btn-outline rounded-full" aria-hidden="true">▶ Play</span>
+          </div>
         </div>
       {% if request.user.is_authenticated %}
         <form method="post" action="{% url 'film_detail' film.slug %}">{% csrf_token %}

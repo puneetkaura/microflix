@@ -62,13 +62,18 @@ class TopUp(models.Model):
 
     @classmethod
     def balance(cls, user):
-        total = cls.objects.filter(user=user, status=cls.Status.PAID).aggregate(
-            cents=models.Sum("amount_cents", default=0),
+        # Aggregate each side separately to avoid multiplying rows across joins.
+        deposits = (
+            cls.objects.filter(user=user, status=cls.Status.PAID)
+            .order_by().values("user").annotate(cents=models.Sum("amount_cents"))
+            .values_list("cents", flat=True)
         )
-        spent = ViewingSession.objects.filter(offer__user=user).aggregate(
-            cents=models.Sum("charged_cents", default=0),
+        debits = (
+            ViewingSession.objects.filter(offer__user=user)
+            .order_by().values("offer__user").annotate(cents=-models.Sum("charged_cents"))
+            .values_list("cents", flat=True)
         )
-        return Decimal(total["cents"] - spent["cents"]).scaleb(-2)
+        return Decimal(sum(deposits.union(debits, all=True))).scaleb(-2)
 
 
 class ViewingOffer(models.Model):

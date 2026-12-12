@@ -188,7 +188,7 @@ function meterPlayback(player, ticket, version) {
   }), origin);
 }
 
-async function play() {
+async function play(initialTicket) {
   if (!playForm || openingPlayer) return;
   openingPlayer = true;
   const screen = document.querySelector("#screen");
@@ -197,26 +197,29 @@ async function play() {
   trigger.hidden = true;
   feedback.textContent = "Opening the player…";
   try {
-    const response = await fetch(playForm.action, {
-      method: "POST", body: new FormData(playForm), signal: AbortSignal.timeout(15000)
-    });
-    if (response.redirected) { location.assign(response.url); return; }
-    if (response.status === 402) {
-      trigger.hidden = false;
-      feedback.textContent = "";
-      if (sheet.dataset.state) location.assign("?fund=1");
-      else showSheet();
-      return;
-    }
-    if (response.status === 403) {
-      if ((await response.json()).exhausted) {
-        if (sheet.open) hideSheet();
-        feedback.textContent = "Your three free hours are used. Paid playback is coming later.";
+    let ticket = initialTicket;
+    if (!ticket) {
+      const response = await fetch(playForm.action, {
+        method: "POST", body: new FormData(playForm), signal: AbortSignal.timeout(15000)
+      });
+      if (response.redirected) { location.assign(response.url); return; }
+      if (response.status === 402) {
+        trigger.hidden = false;
+        feedback.textContent = "";
+        if (sheet.dataset.state) location.assign("?fund=1");
+        else showSheet();
         return;
       }
+      if (response.status === 403) {
+        if ((await response.json()).exhausted) {
+          if (sheet.open) hideSheet();
+          feedback.textContent = "Your three free hours are used. Paid playback is coming later.";
+          return;
+        }
+      }
+      if (!response.ok) throw new Error();
+      ticket = await response.json();
     }
-    if (!response.ok) throw new Error();
-    const ticket = await response.json();
     if (sheet.open) hideSheet();
     const player = await connectPlayer(screen, ticket);
     feedback.textContent = "";
@@ -437,4 +440,7 @@ if (sheet.dataset.state === "paid") {
   document.querySelectorAll("[data-balance]").forEach(el => el.classList.add("fresh-balance"));
 }
 
-if (document.querySelector("[data-start-player]")) play();
+if (document.querySelector("[data-start-player]")) {
+  const initialTicket = document.querySelector("#initial-ticket");
+  play(initialTicket ? JSON.parse(initialTicket.textContent) : null);
+}

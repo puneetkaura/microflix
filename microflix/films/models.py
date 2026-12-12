@@ -98,6 +98,10 @@ class Film(models.Model):
         return self.cover_url
 
     @property
+    def full_watch_price(self):
+        return Decimal(self.duration_seconds * self.cents_per_second).scaleb(-2)
+
+    @property
     def duration(self):
         minutes, seconds = divmod(self.duration_seconds, 60)
         return f"{minutes}m {seconds:02}s" if minutes else f"{seconds} seconds"

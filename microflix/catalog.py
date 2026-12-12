@@ -233,7 +233,8 @@ def browse(request):
 @never_cache
 @require_http_methods(["GET"])
 def browse_ratings(request):
-    return JsonResponse({f.slug: str(f.rating) for f in Film.rated_films()})
+    films = Film.rated_films().only("slug", "base_rating").order_by()
+    return JsonResponse({f.slug: str(f.rating) for f in films})
 
 
 @never_cache
@@ -249,7 +250,8 @@ def rate_film(request, slug):
         score = None
     if score not in STAR_SCORES:
         return JsonResponse(
-            {"error": "Choose a half or whole star between ½ and 5."}, status=400,
+            {"error": "Choose a half or whole star between ½ and 5."},
+            status=400,
         )
     film = get_object_or_404(
         Film.objects.select_for_update(),
@@ -278,6 +280,14 @@ def film_detail(request, slug):
         request.method == "POST"
         or (offer and offer.remaining_ms and not offer.paid_playback)
     )
+    if context["start_player"] and request.method == "POST":
+        ticket = _playback_ticket(film, offer, context["balance"])
+        if "url" in ticket:
+            context["initial_ticket"] = ticket
+        else:
+            context["start_player"] = False
+            context["fund"] = ticket.get("top_up", False)
+            context["player_error"] = ticket.get("message", "")
     return render(
         request,
         "pages/film_detail.html",
@@ -291,9 +301,20 @@ def film_detail(request, slug):
 def playback(request, slug):
     film = get_object_or_404(Film, published=True, slug=slug)
     offer = ViewingOffer.objects.filter(user=request.user).first()
+    payload = _playback_ticket(film, offer, TopUp.balance(request.user) if offer else 0)
+    if "url" in payload:
+        return JsonResponse(payload)
+    if payload.get("top_up"):
+        return JsonResponse(payload, status=402)
+    if payload.get("exhausted"):
+        return JsonResponse({"exhausted": True}, status=403)
+    return JsonResponse(payload, status=503)
+
+
+def _playback_ticket(film, offer, dollars):
     if not offer:
-        return JsonResponse({"top_up": True}, status=402)
-    balance = int(TopUp.balance(request.user) * 100)
+        return {"top_up": True}
+    balance = int(dollars * 100)
     session = ViewingSession(
         offer=offer,
         film=film,
@@ -302,9 +323,12 @@ def playback(request, slug):
     )
     if not session.available_ms(balance):
         return (
-            JsonResponse({"top_up": True}, status=402)
+            {"top_up": True}
             if offer.paid_playback
-            else JsonResponse({"exhausted": True}, status=403)
+            else {
+                "exhausted": True,
+                "message": "Your viewing time is used.",
+            }
         )
     url = player_url(
         playback_id=film.playback_id,
@@ -312,21 +336,16 @@ def playback(request, slug):
         autoplay=True,
     )
     if not url:
-        return JsonResponse(
-            {"message": "The player is unavailable. Try again shortly."},
-            status=503,
-        )
+        return {"message": "The player is unavailable. Try again shortly."}
     session.save()
-    return JsonResponse(
-        {
-            "url": url,
-            "usage": reverse("viewing_usage", args=[session.pk]),
-            "remaining": session.available_ms(balance),
-            "free_ms": offer.remaining_ms,
-            "receipt": reverse("browse", query={"receipt": session.pk}),
-            "session": str(session.pk),
-        },
-    )
+    return {
+        "url": url,
+        "usage": reverse("viewing_usage", args=[session.pk]),
+        "remaining": session.available_ms(balance),
+        "free_ms": offer.remaining_ms,
+        "receipt": reverse("browse", query={"receipt": session.pk}),
+        "session": str(session.pk),
+    }
 
 
 @never_cache
