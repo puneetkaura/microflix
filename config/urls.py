@@ -26,6 +26,11 @@ urlpatterns = [
     path("profile/metronome/", metronome_dashboard, name="metronome_dashboard"),
     path("profile/stripe/", stripe_portal, name="stripe_portal"),
     path("profile/usage/", viewer_usage, name="viewer_usage"),
+    path(
+        "profile/receipts/confirm/<str:token>/",
+        catalog.confirm_receipt_email,
+        name="confirm_receipt_email",
+    ),
     path("profile/card/", card_setup, name="viewer_card_setup"),
     path("profile/", viewer_profile, name="viewer_profile"),
     path("films/<slug:slug>/", catalog.film_detail, name="film_detail"),

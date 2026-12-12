@@ -15,7 +15,9 @@ from microflix.stripe_billing.models import ViewingSession
 
 
 @pytest.mark.django_db
-def test_retry_and_split_demo_invoice(client, user, demo_film, settings, monkeypatch):
+def test_retry_and_split_demo_invoice(  # noqa: PLR0915
+    client, user, demo_film, settings, monkeypatch,
+):
     settings.METRONOME_API_TOKEN = "fixture"  # noqa: S105
     settings.STRIPE_SECRET_KEY = "sk_test_fixture"  # noqa: S105
     settings.ANYMAIL = {"RESEND_API_KEY": "fixture"}
@@ -28,7 +30,7 @@ def test_retry_and_split_demo_invoice(client, user, demo_film, settings, monkeyp
         stripe_customer_id="cus_fixture",
         receipt_email="fixture@example.org",
     )
-    ViewerCardSetup.objects.create(viewer=user, payment_method_id="pm_fixture")
+    setup = ViewerCardSetup.objects.create(viewer=user, payment_method_id="pm_fixture")
     demo_film_rate = 10
     viewing = ViewingSession.objects.create(
         viewer=user,
@@ -91,6 +93,11 @@ def test_retry_and_split_demo_invoice(client, user, demo_film, settings, monkeyp
     send = Mock()
     monkeypatch.setattr(billing.requests, "post", send)
     billing.send_receipt(candidate)
+    send.assert_not_called()
+    setup.verified_receipt_email = "viewer@example.org"
+    setup.save()
+    billing.send_receipt(PaidInvoice.objects.get())
+    assert send.call_args.kwargs["json"]["to"] == ["viewer@example.org"]
     assert (
         send.call_args.kwargs["headers"]["Idempotency-Key"]
         == "microflix-paid/in_fixture"

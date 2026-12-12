@@ -20,12 +20,16 @@ def _message(template, recipient, subject, context):
     return message
 
 
-def sign_in_code(*, recipient, code, lifetime_minutes):
+def sign_in_code(*, recipient, code, lifetime_minutes, receipt_url):
     return _message(
         "viewer_code",
         recipient,
         "Your Microflix sign-in code",
-        {"code": code, "lifetime_minutes": lifetime_minutes},
+        {
+            "code": code,
+            "lifetime_minutes": lifetime_minutes,
+            "receipt_url": receipt_url,
+        },
     )
 
 

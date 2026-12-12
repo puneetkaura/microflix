@@ -63,6 +63,9 @@ class ViewerCardSetup(models.Model):
     """One replayable sandbox card setup per participating viewer."""
 
     viewer = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    verified_receipt_email = models.EmailField(
+        blank=True, db_default="", editable=False,
+    )
     required_for_playback = models.BooleanField(default=True, db_default=True)
     generation = models.UUIDField(default=uuid.uuid4, editable=False)
     setup_intent_id = models.CharField(max_length=255, blank=True, editable=False)

@@ -20,7 +20,6 @@ from .models import PaidInvoice
 from .models import UsageIncrement
 
 DEMO_RATE_CENTS = 10
-DEMO_THRESHOLD_CENTS = 50
 
 
 def enabled():
@@ -29,12 +28,16 @@ def enabled():
     )
 
 
-def api(path, data=None):
+def api(path, data=None, *, params=None, idempotency_key=None):
+    headers = {"Authorization": f"Bearer {settings.METRONOME_API_TOKEN}"}
+    if idempotency_key:
+        headers["Idempotency-Key"] = idempotency_key
     response = requests.request(
         "GET" if data is None else "POST",
         f"https://api.metronome.com/{path}",
         json=data,
-        headers={"Authorization": f"Bearer {settings.METRONOME_API_TOKEN}"},
+        headers=headers,
+        params=params,
         timeout=(3, 10),
         allow_redirects=False,
     )
@@ -57,7 +60,9 @@ def dashboard_url(account):
     parsed = urlsplit(url)
     if (
         parsed.scheme != "https"
-        or parsed.netloc != "embeddable-dashboards.metronome.com"
+        or parsed.netloc not in {
+            "embedded-dashboards.metronome.com", "embeddable-dashboards.metronome.com",
+        }
     ):
         msg = "Unexpected Metronome dashboard origin"
         raise ValueError(msg)
@@ -217,6 +222,9 @@ def send_receipt(invoice):
         return
     if not allocate(invoice.pk):
         return
+    setup = getattr(invoice.account.viewer, "viewercardsetup", None)
+    if not setup or not setup.verified_receipt_email:
+        return
     now = timezone.now()
     if invoice.send_started_at and now - invoice.send_started_at >= timedelta(hours=23):
         # Resend's idempotency window is 24 hours. Reconcile ambiguous sends manually.
@@ -242,7 +250,7 @@ def send_receipt(invoice):
         detail["billable_seconds"] += row.seconds
         detail["amount_cents"] += row.seconds * session.rate_cents
     message = paid_usage_receipt(
-        recipient=invoice.account.receipt_email,
+        recipient=setup.verified_receipt_email,
         invoice_number=invoice.number,
         amount_paid_cents=invoice.paid_cents,
         usage_lines=sessions.values(),

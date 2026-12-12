@@ -17,6 +17,7 @@
   </div>
     <section aria-labelledby="payment-method" class="mt-8 rounded-2xl border border-white/10 bg-base-200 p-4 sm:p-6">
       <h2 id="payment-method" class="text-xl font-bold">Payment method</h2>
+      <p class="mt-2 text-sm text-base-content/75">{% if setup.verified_receipt_email %}Paid receipts go to {{ setup.verified_receipt_email }}.{% else %}To receive paid receipts, open the confirmation link in your Microflix sign-in email.{% endif %}</p>
       {% if setup.payment_method_id %}
         <p class="mt-2 text-emerald-300">✓ Test card saved</p>
       {% else %}

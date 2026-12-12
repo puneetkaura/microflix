@@ -17,6 +17,13 @@ def test_viewer_login_and_logout(client):
     client.post("/", {"action": "send", "email": email})
     assert mail.outbox[0].to == [email]
     assert "1234" in mail.outbox[0].body
+    receipt_path = next(
+        line.removeprefix("https://microflix.site")
+        for line in mail.outbox[0].body.splitlines()
+        if line.startswith("https://microflix.site/profile/receipts/confirm/")
+    )
+    assert type(client)().post(receipt_path).status_code == HTTPStatus.BAD_REQUEST
+
 
     client.post("/", {"action": "verify", "code": "0000"})
     guest_browse = client.get("/browse/")
@@ -28,6 +35,11 @@ def test_viewer_login_and_logout(client):
     assert response.wsgi_request.user.is_authenticated
     assert b"How Microflix works" not in response.content
 
+    assert not ViewerCardSetup.objects.get().verified_receipt_email
+    assert client.get(receipt_path).status_code == HTTPStatus.OK
+    assert not ViewerCardSetup.objects.get().verified_receipt_email
+    assert client.post(receipt_path).status_code == HTTPStatus.OK
+    assert ViewerCardSetup.objects.get().verified_receipt_email == email
     client.post("/logout/")
     assert not client.get("/browse/").wsgi_request.user.is_authenticated
 

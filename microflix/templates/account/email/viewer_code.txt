@@ -1,6 +1,9 @@
 Your Microflix sign-in code is {{ code }}.
 
 Enter it on the Microflix sign-in screen within {{ lifetime_minutes }} minutes.
+To receive paid viewing receipts, confirm this inbox in the browser where you requested the code.
+{{ receipt_url }}
+
 If you didn’t request this code, you can ignore this email.
 
 Microflix · Watch movies. Pay by the second.

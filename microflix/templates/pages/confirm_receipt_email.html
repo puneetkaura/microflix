@@ -1,0 +1,20 @@
+{% extends "pages/viewer_base.html" %}
+{% block title %}Paid receipts · Microflix{% endblock title %}
+{% block viewer_content %}
+  <main class="mx-auto w-full max-w-lg px-5 pt-6 pb-12">
+    <h1 class="text-3xl font-bold">Paid viewing receipts</h1>
+    {% if done %}
+      <p class="mt-3">Your receipts will go to {{ email }} when a payment succeeds.</p>
+      <a href="{% url 'viewer_profile' %}" class="btn btn-primary mt-6 rounded-full">View profile</a>
+    {% elif email %}
+      <p class="mt-3">Send my paid viewing receipts to {{ email }}.</p>
+      <form method="post" class="mt-6">
+        {% csrf_token %}
+        <button class="btn btn-primary rounded-full">Confirm email</button>
+      </form>
+    {% else %}
+      <p class="mt-3">Open the link in the browser you used to sign in, within ten minutes of requesting your code.</p>
+      <a href="{% url 'home' %}" class="btn btn-primary mt-6 rounded-full">Back to Microflix</a>
+    {% endif %}
+  </main>
+{% endblock viewer_content %}

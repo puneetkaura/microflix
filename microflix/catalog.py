@@ -6,6 +6,8 @@ from secrets import token_hex
 from smtplib import SMTPException
 from uuid import UUID
 
+import requests
+import stripe
 from allauth.core import ratelimit
 from anymail.exceptions import AnymailError
 from django import forms
@@ -14,6 +16,9 @@ from django.contrib.auth import login
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import make_password
+from django.core.management.base import CommandError
+from django.core.signing import BadSignature
+from django.core.signing import TimestampSigner
 from django.db import transaction
 from django.db.models import Max
 from django.db.models import Q
@@ -34,11 +39,15 @@ from django.views.decorators.http import require_POST
 from microflix.films.models import STAR_SCORES
 from microflix.films.models import Film
 from microflix.films.models import FilmRating
+from microflix.metronome.billing import DEMO_RATE_CENTS
 from microflix.metronome.billing import record_increment
+from microflix.metronome.provisioning import automatic_billing
+from microflix.metronome.provisioning import provision_viewer
 from microflix.playback import playback_media
 from microflix.stripe_billing.card_setup import enrollment
 from microflix.stripe_billing.card_setup import needs_card
 from microflix.stripe_billing.card_setup import setup_url
+from microflix.stripe_billing.models import ViewerCardSetup
 from microflix.stripe_billing.models import ViewingSession
 from microflix.transactional_email import sign_in_code
 from microflix.users.models import ViewerLoginChallenge
@@ -62,6 +71,15 @@ def _digest(challenge, code):
     ).hexdigest()
 
 
+def _viewer_name(device, email):
+    identity = salted_hmac("microflix.demo", f"{device}/{email}").hexdigest()
+    return f"demo-{identity}"
+
+
+def _receipt_signer():
+    return TimestampSigner(salt="microflix.receipt-inbox")
+
+
 def _send_code(request, email, previous):
     try:
         email = forms.EmailField(max_length=254).clean(email).lower()
@@ -75,10 +93,14 @@ def _send_code(request, email, previous):
         expires_at=timezone.now() + timedelta(seconds=CODE_LIFETIME),
     )
     challenge.code_digest = _digest(challenge, DEMO_CODE)
+    device = request.session.setdefault("viewer_device", token_hex(24))
+    token = _receipt_signer().sign(_viewer_name(device, email))
+    confirm_path = reverse("confirm_receipt_email", args=[token])
     try:
         sign_in_code(
             recipient=email,
             code=DEMO_CODE,
+            receipt_url="https://microflix.site" + confirm_path,
             lifetime_minutes=CODE_LIFETIME // 60,
         ).send()
     except AnymailError, SMTPException, OSError:
@@ -109,9 +131,9 @@ def _verify(request, challenge):
     # A shared demo code cannot establish email ownership. Scope the demo user
     # to this browser and leave its account email empty.
     device = request.session.setdefault("viewer_device", token_hex(24))
-    identity = salted_hmac("microflix.demo", f"{device}/{challenge.email}").hexdigest()
+    username = _viewer_name(device, challenge.email)
     viewer, _ = get_user_model().objects.get_or_create(
-        username=f"demo-{identity}",
+        username=username,
         defaults={"password": make_password(None)},
     )
     if (
@@ -124,6 +146,11 @@ def _verify(request, challenge):
         return "This demo sign-in is unavailable."
 
     enrollment(viewer, challenge.email)
+    request.session["viewer_receipt_address"] = challenge.email
+    if request.session.pop("confirmed_receipt_for", None) == username:
+        ViewerCardSetup.objects.filter(viewer=viewer).update(
+            verified_receipt_email=challenge.email,
+        )
     request.session["confirm_viewing_card"] = True
     challenge.delete()
     request.session.pop("viewer_challenge", None)
@@ -140,6 +167,45 @@ def _pending_challenge(request):
         # ATOMIC_REQUESTS holds this lock through consumption or resend.
         challenges = challenges.select_for_update()
     return challenges.filter(pk=pending_id).first()
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def confirm_receipt_email(request, token):
+    try:
+        username = _receipt_signer().unsign(token, max_age=CODE_LIFETIME)
+    except BadSignature:
+        username = ""
+    device = request.session.get("viewer_device")
+    if request.user.is_authenticated:
+        email = request.session.get("viewer_receipt_address", "")
+        valid = device and request.user.username == username
+    else:
+        challenge = _pending_challenge(request)
+        email = (
+            challenge.email
+            if challenge and challenge.expires_at > timezone.now()
+            else ""
+        )
+        valid = device and bool(email)
+    valid = valid and _viewer_name(device, email) == username
+    done = False
+    if valid and request.method == "POST":
+        if request.user.is_authenticated:
+            ViewerCardSetup.objects.filter(viewer=request.user).update(
+                verified_receipt_email=email,
+            )
+            done = True
+        else:
+            request.session["confirmed_receipt_for"] = username
+            return redirect("home")
+    response = render(
+        request, "pages/confirm_receipt_email.html",
+        {"email": email if valid else "", "done": done},
+        status=200 if valid else 400,
+    )
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 def after_login(request, watch, *, usage):
@@ -336,6 +402,15 @@ def _playback_ticket(film, viewer):
     )
     if not media:
         return {"message": "The player is unavailable. Try again shortly."}, 503
+    if (
+        film.slug == "solar-flare"
+        and film.cents_per_second == DEMO_RATE_CENTS
+        and automatic_billing()
+    ):
+        try:
+            provision_viewer(viewer)
+        except (requests.RequestException, stripe.StripeError, CommandError):
+            return {"message": "Billing could not start. Try playing again."}, 503
     session = ViewingSession.objects.create(
         viewer=viewer,
         film=film,
