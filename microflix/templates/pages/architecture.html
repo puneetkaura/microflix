@@ -3,7 +3,7 @@
 {% block viewer_content %}
     <main class="architecture">
       <h1>Architecture</h1>
-      <p class="arch-intro">Django handles sign-in and wallet access. The viewer pays through Stripe and streams video directly from Mux.</p>
+      <p class="arch-intro">Django handles sign-in and records viewing costs. Mux streams the video.</p>
 
       <section aria-labelledby="live-title">
         <h2 id="live-title">Live sandbox</h2>
@@ -16,16 +16,15 @@
             <li class="card">PostgreSQL</li>
           </ol>
         </figure>
-        <p class="arch-note">Docker Compose runs Nginx and Django. PostgreSQL stores viewer accounts, sign-in challenges and top-ups.</p>
+        <p class="arch-note">Docker Compose runs Nginx and Django. PostgreSQL stores viewer accounts, sign-in challenges and viewing sessions.</p>
         <figure aria-labelledby="service-flows">
-          <figcaption id="service-flows">How sign-in, funding and playback work</figcaption>
+          <figcaption id="service-flows">How sign-in and playback work</figcaption>
           <dl class="arch-services">
             <div><dt>Sign-in code</dt><dd>Django <span aria-label="to">→</span> Resend <span aria-label="to">→</span> viewer’s inbox</dd></div>
-            <div><dt>Payment confirmation</dt><dd>Stripe <span aria-label="to">→</span> Django <span aria-label="to">→</span> viewer’s balance in PostgreSQL</dd></div>
             <div><dt>Video stream</dt><dd>Mux <span aria-label="to">→</span> viewer’s browser</dd></div>
           </dl>
         </figure>
-        <p class="arch-note">Browse is public. A confirmed $5, $10 or $15 test top-up grants three free hours once per account. Django checks the allowance before signing playback access and records watched time in PostgreSQL. Mux delivers the film directly.</p>
+        <p class="arch-note">Anyone can browse. Signed-in viewers can play a film at its displayed rate. Django records watched time and shows the session cost when playback ends.</p>
       </section>
 
       <section class="arch-planned" aria-labelledby="billing-title">

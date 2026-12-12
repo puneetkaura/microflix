@@ -1,9 +1,8 @@
 {% extends "pages/viewer_base.html" %}
-{% load static %}
 {% block title %}Profile · Microflix{% endblock title %}
-{% block javascript %}<script defer src="{% static 'js/wallet.js' %}"></script>{% endblock javascript %}
+{% block javascript %}{% endblock javascript %}
 {% block viewer_content %}
-  <main class="wallet-page">
+  <main class="profile-page">
     <header class="profile-head">
       <div>
         <h1>{% if request.user.name %}Hi, {{ request.user.name }}.{% else %}Your profile{% endif %}</h1>
@@ -22,32 +21,5 @@
         {% if saved %}<p class="save-notice" role="status">✓ Name saved</p>{% endif %}
       </div>
     </header>
-    <div data-offer>
-      {% if not offer %}{% include "pages/viewing_offer.html" %}
-      {% else %}<p class="demo-note">Free viewing remaining · {{ offer.time_left }}</p>{% endif %}
-    </div>
-    <section class="wallet-card card" aria-labelledby="balance-title">
-      <h2 id="balance-title">Available balance</h2>
-      <p class="balance-figure" data-balance>${{ balance|floatformat:2 }}</p>
-      <a class="btn btn-outline rounded-full" data-open-funds href="?fund=1" data-reload {% if not offer %}hidden{% endif %}>Add funds</a>
-    </section>
-    <section id="billing" class="history" aria-labelledby="billing-title">
-      <h2 id="billing-title">Billing</h2>
-      <h3 class="font-semibold">Viewing charges</h3>
-      <p class="mb-6">{% if offer.paid_playback %}Sandbox viewing uses free time first, then your wallet at the rate shown on Browse.{% else %}Viewing uses your welcome hours. Close a film to see its receipt on Browse.{% endif %}</p>
-      <h3 class="font-semibold">Recent top-ups</h3>
-      <div data-history>
-        {% for item in recent %}
-          {% include "pages/topup_row.html" %}
-        {% empty %}<p>Your first successful top-up will appear here.</p>{% endfor %}
-        {% if attempts %}
-          <details class="payment-attempts">
-            <summary>Other payment attempts</summary>
-            {% for item in attempts %}{% include "pages/topup_row.html" %}{% endfor %}
-          </details>
-        {% endif %}
-      </div>
-    </section>
-    {% include "pages/topup_dialog.html" %}
   </main>
 {% endblock viewer_content %}

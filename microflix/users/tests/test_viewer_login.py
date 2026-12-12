@@ -18,10 +18,9 @@ def test_viewer_login_and_logout(client):
     client.post("/", {"action": "verify", "code": "0000"})
     assert not client.get("/browse/").wsgi_request.user.is_authenticated
     response = client.post("/", {"action": "verify", "code": "1234"}, follow=True)
-    assert response.wsgi_request.path == "/profile/"
+    assert response.wsgi_request.path == "/browse/"
     assert response.wsgi_request.user.is_authenticated
 
-    assert b"Add $5 to unlock 3 free hours" in response.content
     client.post("/logout/")
     assert not client.get("/browse/").wsgi_request.user.is_authenticated
 
@@ -36,7 +35,7 @@ def test_demo_code_cannot_sign_in_as_admin(client):
     assert not viewer.is_staff
 
 
-def test_guest_returns_to_selected_film_and_must_fund(client, demo_film):
+def test_guest_returns_to_selected_film(client, demo_film, monkeypatch):
     second = Film.objects.create(
         title="Second film",
         slug="second",
@@ -58,5 +57,7 @@ def test_guest_returns_to_selected_film_and_must_fund(client, demo_film):
     client.post(login_url, {"action": "send", "email": "film@example.org"})
     response = client.post(login_url, {"action": "verify", "code": "1234"}, follow=True)
     assert response.wsgi_request.path == film
-    assert b"Add $5 to unlock 3 free hours" in response.content
-    assert client.post(f"{film}play/").status_code == HTTPStatus.PAYMENT_REQUIRED
+    monkeypatch.setattr(
+        "microflix.catalog.player_url", lambda **kwargs: "https://example.org/player",
+    )
+    assert client.post(f"{film}play/").status_code == HTTPStatus.OK

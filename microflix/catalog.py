@@ -1,6 +1,7 @@
 """The Microflix demo entrance and signed-in directory."""
 
 from datetime import timedelta
+from http import HTTPStatus
 from secrets import token_hex
 from smtplib import SMTPException
 from uuid import UUID
@@ -35,10 +36,7 @@ from microflix.films.models import STAR_SCORES
 from microflix.films.models import Film
 from microflix.films.models import FilmRating
 from microflix.playback import player_url
-from microflix.stripe_billing.models import TopUp
-from microflix.stripe_billing.models import ViewingOffer
 from microflix.stripe_billing.models import ViewingSession
-from microflix.stripe_billing.wallet import wallet_context
 from microflix.users.models import ViewerLoginChallenge
 
 DEMO_CODE = "1234"
@@ -139,14 +137,6 @@ def _pending_challenge(request):
     return challenges.filter(pk=pending_id).first()
 
 
-def _after_login(user, watch):
-    if watch:
-        return redirect("film_detail", slug=watch.slug)
-    if ViewingOffer.objects.filter(user=user).exists():
-        return redirect("browse")
-    return redirect("viewer_profile")
-
-
 @never_cache
 @require_http_methods(["GET", "POST"])
 def home(request):
@@ -168,7 +158,11 @@ def home(request):
         if action == "verify" and challenge:
             error = _verify(request, challenge)
             if not error:
-                return _after_login(request.user, watch)
+                return (
+                    redirect("film_detail", slug=watch.slug)
+                    if watch
+                    else redirect("browse")
+                )
         elif action == "send":
             email = challenge.email if challenge else request.POST.get("email", "")
             error = _send_code(request, email, challenge)
@@ -192,7 +186,6 @@ def home(request):
 
 @never_cache
 def browse(request):
-    receipt = None
     if request.user.is_authenticated and request.GET.get("receipt"):
         try:
             receipt_id = UUID(request.GET["receipt"])
@@ -201,8 +194,16 @@ def browse(request):
         receipt = get_object_or_404(
             ViewingSession.objects.select_related("film"),
             pk=receipt_id,
-            offer__user=request.user,
+            viewer=request.user,
         )
+        if receipt.film_id:
+            return redirect(
+                reverse(
+                    "film_detail",
+                    args=[receipt.film.slug],
+                    query={"receipt": receipt.pk},
+                ),
+            )
     films = (
         Film.rated_films()
         .prefetch_related("categories")
@@ -218,14 +219,7 @@ def browse(request):
         {
             "films": films,
             "star_scores": STAR_SCORES,
-            "receipt": receipt,
-            "offer": ViewingOffer.objects.filter(user=request.user).first()
-            if request.user.is_authenticated
-            else None,
             "selected": _selected_film(request.GET.get("play")),
-            "balance": TopUp.balance(request.user)
-            if request.user.is_authenticated
-            else None,
         },
     )
 
@@ -274,24 +268,29 @@ def film_detail(request, slug):
     film = get_object_or_404(Film, published=True, slug=slug)
     if not request.user.is_authenticated:
         return redirect(reverse("home", query={"watch": film.slug}))
-    context = wallet_context(request, "film_detail")
-    offer = context["offer"]
-    context["start_player"] = not (context["notice"] or context["fund"]) and (
-        request.method == "POST"
-        or (offer and offer.remaining_ms and not offer.paid_playback)
-    )
-    if context["start_player"] and request.method == "POST":
-        ticket = _playback_ticket(film, offer, context["balance"])
-        if "url" in ticket:
-            context["initial_ticket"] = ticket
+    context = {"film": film}
+    if receipt_id := request.GET.get("receipt"):
+        try:
+            receipt_id = UUID(receipt_id)
+        except ValueError:
+            return HttpResponseNotFound()
+        context["receipt"] = get_object_or_404(
+            ViewingSession,
+            pk=receipt_id,
+            viewer=request.user,
+            film=film,
+        )
+    context["start_player"] = request.method == "POST" and "receipt" not in context
+    if context["start_player"]:
+        payload, status = _playback_ticket(film, request.user)
+        if status == HTTPStatus.OK:
+            context["initial_ticket"] = payload
         else:
-            context["start_player"] = False
-            context["fund"] = ticket.get("top_up", False)
-            context["player_error"] = ticket.get("message", "")
+            context.update(start_player=False, player_error=payload["message"])
     return render(
         request,
         "pages/film_detail.html",
-        {"film": film, **context},
+        context,
     )
 
 
@@ -300,52 +299,34 @@ def film_detail(request, slug):
 @require_POST
 def playback(request, slug):
     film = get_object_or_404(Film, published=True, slug=slug)
-    offer = ViewingOffer.objects.filter(user=request.user).first()
-    payload = _playback_ticket(film, offer, TopUp.balance(request.user) if offer else 0)
-    if "url" in payload:
-        return JsonResponse(payload)
-    if payload.get("top_up"):
-        return JsonResponse(payload, status=402)
-    if payload.get("exhausted"):
-        return JsonResponse({"exhausted": True}, status=403)
-    return JsonResponse(payload, status=503)
+    payload, status = _playback_ticket(film, request.user)
+    return JsonResponse(payload, status=status)
 
 
-def _playback_ticket(film, offer, dollars):
-    if not offer:
-        return {"top_up": True}
-    balance = int(dollars * 100)
-    session = ViewingSession(
-        offer=offer,
-        film=film,
-        rate_cents=film.cents_per_second,
-        balance_after_cents=balance,
-    )
-    if not session.available_ms(balance):
-        return (
-            {"top_up": True}
-            if offer.paid_playback
-            else {
-                "exhausted": True,
-                "message": "Your viewing time is used.",
-            }
-        )
+def _playback_ticket(film, viewer):
     url = player_url(
         playback_id=film.playback_id,
         duration_seconds=film.duration_seconds,
         autoplay=True,
     )
     if not url:
-        return {"message": "The player is unavailable. Try again shortly."}
-    session.save()
-    return {
-        "url": url,
-        "usage": reverse("viewing_usage", args=[session.pk]),
-        "remaining": session.available_ms(balance),
-        "free_ms": offer.remaining_ms,
-        "receipt": reverse("browse", query={"receipt": session.pk}),
-        "session": str(session.pk),
-    }
+        return {"message": "The player is unavailable. Try again shortly."}, 503
+    session = ViewingSession.objects.create(
+        viewer=viewer, film=film, rate_cents=film.cents_per_second,
+    )
+    return (
+        {
+            "url": url,
+            "usage": reverse("viewing_usage", args=[session.pk]),
+            "receipt": reverse(
+                "film_detail",
+                args=[film.slug],
+                query={"receipt": session.pk},
+            ),
+            "session": str(session.pk),
+        },
+        200,
+    )
 
 
 @never_cache
@@ -360,32 +341,32 @@ def viewing_usage(request, pk):
     if watched < 0:
         return JsonResponse({"error": "Invalid viewing time."}, status=400)
 
-    result = _settle_usage(request.user, pk, watched)
+    result = _settle_usage(
+        request.user,
+        pk,
+        watched,
+        receipt=request.POST.get("finish") == "1",
+    )
     return JsonResponse(result) if result is not None else HttpResponseNotFound()
 
 
-def _settle_usage(user, pk, watched):
-    offer = ViewingOffer.objects.select_for_update().filter(user=user).first()
-    session = ViewingSession.objects.filter(pk=pk, offer=offer).first()
-    if not session:
+def _settle_usage(user, pk, watched, *, receipt=False):
+    session = (
+        ViewingSession.objects.select_for_update().filter(pk=pk, viewer=user).first()
+    )
+    if session is None:
         return None
     elapsed = int((timezone.now() - session.started_at).total_seconds() * 1000)
-    # The player sends cumulative milliseconds so a retry never counts twice.
-    session.offer = offer
-    balance = int(TopUp.balance(user) * 100)
-    delta = min(
-        session.available_ms(balance),
-        max(0, min(elapsed, watched) - session.counted_ms),
-    )
-    if delta:
-        balance = session.record(delta, balance)
-    return {
-        "remaining": session.available_ms(balance),
-        "counted": session.counted_ms,
-        "free_ms": offer.remaining_ms,
-        "charge_cents": session.charged_cents,
-        "balance_cents": balance,
-    }
+    delta = min(elapsed, watched) - session.counted_ms
+    if delta > 0:
+        session.record(delta)
+    result = {"counted": session.counted_ms, "usage_cents": session.usage_cents}
+    if receipt:
+        result["receipt_html"] = render_to_string(
+            "pages/watch_receipt.html",
+            {"receipt": session},
+        )
+    return result
 
 
 @never_cache

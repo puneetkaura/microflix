@@ -10,7 +10,7 @@
         <nav class="viewer-nav" aria-label="Viewer navigation">
           <a href="{% url 'browse' %}" class="btn btn-ghost btn-sm min-h-11 rounded-full">Browse</a>
           {% if request.user.is_authenticated %}
-          <a href="{% url 'viewer_profile' %}" class="btn btn-outline btn-sm min-h-11 rounded-full">Profile{% if balance != None %} <span data-balance>${{ balance|floatformat:2 }}</span>{% endif %}</a>
+          <a href="{% url 'viewer_profile' %}" class="btn btn-outline btn-sm min-h-11 rounded-full">Profile</a>
           {% include "components/logout.html" %}
           {% else %}<a class="btn btn-outline btn-sm rounded-full" href="{% url 'home' %}">Log in</a>{% endif %}
         </nav>

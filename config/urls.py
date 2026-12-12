@@ -8,8 +8,8 @@ from django.views.generic import TemplateView
 
 from microflix import catalog
 from microflix.metronome.views import webhook as metronome_webhook
-from microflix.stripe_billing import wallet
 from microflix.stripe_billing.views import webhook as stripe_webhook
+from microflix.users.views import viewer_profile
 
 urlpatterns = [
     path("", catalog.home, name="home"),
@@ -19,13 +19,10 @@ urlpatterns = [
     path("browse/", catalog.browse, name="browse"),
     path("browse/ratings/", catalog.browse_ratings, name="browse_ratings"),
     path("browse/rate/<slug:slug>/", catalog.rate_film, name="rate_film"),
-    path("profile/", wallet.profile, name="viewer_profile"),
+    path("profile/", viewer_profile, name="viewer_profile"),
     path("films/<slug:slug>/", catalog.film_detail, name="film_detail"),
     path("films/<slug:slug>/play/", catalog.playback, name="playback"),
     path("viewing/<uuid:pk>/usage/", catalog.viewing_usage, name="viewing_usage"),
-    path("top-ups/start/", wallet.checkout_start, name="checkout_start"),
-    path("top-ups/<uuid:pk>/cancel/", wallet.checkout_cancel, name="checkout_cancel"),
-    path("top-ups/<uuid:pk>/return/", wallet.checkout_return, name="checkout_return"),
     path("logout/", catalog.sign_out, name="viewer_logout"),
     path("manifest.webmanifest", catalog.manifest, name="web_manifest"),
     path(

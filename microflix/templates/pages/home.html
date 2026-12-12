@@ -3,16 +3,16 @@
 {% block title %}Microflix — Pay by the second{% endblock title %}
 {% block javascript %}<script defer src="{% static 'js/viewer-login.js' %}"></script>{% endblock javascript %}
 {% block body %}
-  <main class="viewer entrance" data-theme="night" aria-labelledby="headline">
+  <main class="viewer entrance" data-theme="night" aria-labelledby="entry-title">
     <section class="welcome">
-      <p class="entry-brand">Microflix</p>
-      <h1 id="headline">
+      <h1 class="entry-brand" id="entry-title">Micro<span>flix</span></h1>
+      <p class="entry-headline">
         Watch movies.
         <span class="headline-rate">Pay by
           <span class="headline-edit"><span class="headline-seconds">seconds</span><s aria-hidden="true">subscription</s></span>
         </span>
-      </h1>
-      <p class="intro">Browse for free. Add $5 or more to unlock your first 3 hours of viewing. No subscription.</p>
+      </p>
+      <p class="intro">Browse for free. Each film has its own rate. No subscription.</p>
       <form class="entry" method="post" action="{{ home_url }}">
         {% csrf_token %}
         {% if pending %}

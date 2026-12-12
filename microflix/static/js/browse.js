@@ -19,9 +19,11 @@ if (picker) {
   const form = picker.querySelector("[data-vote]");
   const meter = form.querySelector(".star-meter");
   const feedback = form.querySelector(".rating-feedback");
+  const closeButton = picker.querySelector(".close-rating");
   let opener;
 
   function preview(value) {
+    if (meter.inert) return;
     for (const star of meter.children) {
       star.classList.toggle("filled", Number(star.value) <= Number(value));
     }
@@ -35,15 +37,19 @@ if (picker) {
     form.action = trigger.dataset.rate;
     const card = trigger.closest("[data-film]");
     picker.querySelector("#rating-film").textContent = card.querySelector("h3").textContent;
+    picker.querySelector("#rating-heading").textContent = trigger.dataset.ownScore ? "Edit your rating" : "Your rating";
     for (const star of meter.children) {
       star.setAttribute("aria-pressed", Number(star.value) === Number(trigger.dataset.ownScore));
     }
     picker.showModal();
     preview(trigger.dataset.ownScore);
   });
-  picker.querySelector(".close-rating").addEventListener("click", () => picker.close());
+  closeButton.addEventListener("click", () => picker.close());
+  picker.addEventListener("cancel", event => {
+    if (meter.inert) event.preventDefault();
+  });
   picker.addEventListener("click", event => {
-    if (event.target !== picker) return;
+    if (meter.inert || event.target !== picker) return;
     const box = picker.getBoundingClientRect();
     if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) picker.close();
   });
@@ -55,31 +61,44 @@ if (picker) {
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (!event.submitter || form.inert) return;
+    if (!event.submitter || meter.inert) return;
     const trigger = opener;
     const card = trigger.closest("[data-film]");
     const score = event.submitter.value;
     const fields = new FormData(form);
     fields.set("score", score);
-    form.inert = true;
-    feedback.textContent = "Saving…";
+    preview(score);
+    meter.inert = true;
+    meter.setAttribute("aria-busy", "true");
+    closeButton.disabled = true;
+    feedback.textContent = "Saving " + score + (score === "1" ? " star…" : " stars…");
     try {
       const response = await fetch(form.action, {
-        method: "POST", body: fields, headers: {Accept: "application/json"}
+        method: "POST", body: fields, headers: {Accept: "application/json"},
+        signal: AbortSignal.timeout(12000)
       });
       if (response.redirected) { location.assign(response.url); return; }
       if (!response.ok) throw new Error();
       const result = await response.json();
       revision++;
       trigger.dataset.ownScore = score;
+      trigger.querySelector("[data-own-value]").textContent = score;
+      const ownRating = trigger.querySelector(".own-rating");
+      ownRating.hidden = false;
+      trigger.setAttribute("aria-describedby", trigger.querySelector(".collection-score").id + " " + ownRating.id);
+      trigger.querySelector("[data-rating-action]").textContent = "Edit";
       card.querySelector("[data-score]").textContent = result.rating;
       card.querySelector(".vote-status").textContent = "Saved · " + score + (score === "1" ? " star" : " stars");
       if (opener === trigger && picker.open) picker.close();
     } catch {
-      const message = "Couldn’t save your rating. Try again.";
+      const message = "Couldn’t confirm your rating. Tap a star to retry.";
       card.querySelector(".vote-status").textContent = message;
       if (opener === trigger) feedback.textContent = message;
-    } finally { form.inert = false; }
+    } finally {
+      meter.inert = false;
+      meter.removeAttribute("aria-busy");
+      closeButton.disabled = false;
+    }
   });
 }
 setInterval(refreshScores, 10000);

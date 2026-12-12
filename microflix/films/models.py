@@ -39,7 +39,7 @@ class Film(models.Model):
     is_trending = models.BooleanField(default=False)
     cents_per_second = models.PositiveSmallIntegerField(
         default=1,
-        validators=[MinValueValidator(1)],
+        help_text="US cents per started second. Set to 0 for a free film.",
     )
     title = models.CharField(max_length=200)
     slug = models.SlugField(unique=True)

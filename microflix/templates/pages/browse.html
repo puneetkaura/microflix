@@ -6,20 +6,6 @@
   <main class="directory">
     {% if request.user.name %}<p class="greeting">Welcome back, {{ request.user.name }}.</p>{% endif %}
     <h1>Browse</h1>
-    {% if offer %}<p class="demo-note">Free time left · {{ offer.time_left }}{% if offer.paid_playback %} · Then pay from your sandbox wallet at each film’s rate.{% endif %}</p>{% endif %}
-    {% if receipt %}
-      <section class="watch-receipt" aria-labelledby="receipt-title">
-        <a href="{% url 'browse' %}" aria-label="Dismiss viewing receipt" class="receipt-dismiss">×</a>
-        <p>Viewing receipt · Sandbox</p>
-        <h2 id="receipt-title">{{ receipt.film.title|default:"Viewing session" }}</h2>
-        <strong class="receipt-total">${{ receipt.charge|floatformat:2 }}</strong> deducted
-        <div class="usage-bar" aria-hidden="true"><span style="width:{{ receipt.free_percent }}%"></span></div>
-        <dl><dt>Watched</dt><dd>{{ receipt.watched_seconds|floatformat:1 }} s</dd>
-          <dt>Covered by free time</dt><dd>{{ receipt.free_seconds|floatformat:1 }} s</dd>
-          <dt>Paid viewing</dt><dd>{{ receipt.billed_seconds }} s × {{ receipt.rate_cents }}¢</dd>
-          {% if receipt.balance_after != None %}<dt>Wallet after viewing</dt><dd>${{ receipt.balance_after|floatformat:2 }}</dd>{% endif %}</dl>
-      </section>
-    {% endif %}
     <section class="mt-9" aria-labelledby="collection">
       <h2 class="mb-4 text-2xl font-semibold tracking-tight" id="collection">Film collection</h2>
       <div class="catalog-grid" data-ratings-url="{% url 'browse_ratings' %}">
@@ -29,7 +15,7 @@
         {% if film.poster %}<img class="film-cover" src="{{ film.poster }}" decoding="async"{% if forloop.counter > 3 %} loading="lazy"{% endif %} alt="" />{% endif %}
         <div class="card-body catalog-body">
           <div>
-            <h3 class="card-title">{{ film.title }}</h3>
+            <h3 class="card-title" id="title-{{ film.pk }}">{{ film.title }}</h3>
             <p class="text-sm text-base-content/70">{{ film.duration }}{% for category in film.categories.all %} · {{ category.name }}{% endfor %}</p>
           </div>
           <div class="catalog-price-row">
@@ -51,16 +37,18 @@
       {% endif %}
       <div class="rating-row">
         {% if request.user.is_authenticated %}
-          <button type="button" class="btn btn-ghost btn-sm" data-rate="{% url 'rate_film' film.slug %}"
+          <button type="button" class="rating-control" data-rate="{% url 'rate_film' film.slug %}"
                   data-own-score="{{ film.viewer_score|default_if_none:''|unlocalize }}" aria-haspopup="dialog"
-                  aria-label="Rate {{ film.title }}" aria-describedby="average-{{ film.pk }}">
-            <b aria-hidden="true">★</b> <strong data-score id="average-{{ film.pk }}">{{ film.rating }}</strong> · Rate
+                  aria-labelledby="action-{{ film.pk }} title-{{ film.pk }}" aria-describedby="average-{{ film.pk }}{% if film.viewer_score %} own-{{ film.pk }}{% endif %}">
+            <span class="collection-score" id="average-{{ film.pk }}"><span class="sr-only">Average rating </span><b aria-hidden="true">★</b> <strong data-score>{{ film.rating }}</strong></span>
+            <span class="own-rating" id="own-{{ film.pk }}" {% if not film.viewer_score %}hidden{% endif %}>Your rating · <strong data-own-value>{{ film.viewer_score|floatformat:"-1" }}</strong> ★</span>
+            <span class="btn btn-ghost btn-sm" id="action-{{ film.pk }}" data-rating-action>{% if film.viewer_score %}Edit{% else %}Rate{% endif %}</span>
           </button>
         {% else %}
           <span aria-label="Average score"><b aria-hidden="true">★</b> <strong data-score>{{ film.rating }}</strong></span>
           <a class="link" href="{% url 'home' %}">Log in to rate</a>
         {% endif %}
-        <small class="vote-status" role="status"></small>
+        <span class="vote-status sr-only" role="status"></span>
       </div>
       </article>
       {% empty %}<p>New films are on the way.</p>{% endfor %}
@@ -68,7 +56,6 @@
       {% if not request.user.is_authenticated and selected %}
         <section class="offer-panel" id="sign-in" aria-labelledby="login-heading">
           <h2 id="login-heading">Log in to watch {{ selected.title }}</h2>
-          <p>Your first $5 top-up unlocks 3 hours of viewing.</p>
           <a class="btn btn-primary rounded-full" href="{% url 'home' %}?watch={{ selected.slug }}">Go to login</a>
         </section>
       {% endif %}

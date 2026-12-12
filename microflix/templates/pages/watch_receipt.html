@@ -1,0 +1,6 @@
+<p class="receipt-caption">Viewing cost</p>
+<strong class="receipt-total">${{ receipt.charge|floatformat:2 }}</strong>
+<dl>
+  <dt>Time watched</dt><dd>{{ receipt.watched_seconds|floatformat:1 }} s</dd>
+  <dt>Billable seconds</dt><dd>{{ receipt.billed_seconds }} s × {{ receipt.rate_cents }}¢</dd>
+</dl>
