@@ -23,6 +23,7 @@ from .checkout import reconcile
 from .checkout import sandbox_client
 from .checkout import start_session
 from .models import TopUp
+from .models import ViewingOffer
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +57,7 @@ def wallet_context(request, destination):
         notice = "unavailable"
     return {
         "balance": TopUp.balance(request.user),
+        "offer": ViewingOffer.objects.filter(user=request.user).first(),
         "attempt_id": uuid4(),
         "destination": destination,
         "top_up": top_up,
@@ -98,7 +100,7 @@ def checkout_start(request):
     destination = request.POST.get("destination")
     if destination not in {"film_detail", "viewer_profile"} or request.POST.get(
         "amount",
-    ) not in {"1000", "1500"}:
+    ) not in {"500", "1000", "1500"}:
         return HttpResponseBadRequest()
     try:
         pk = UUID(request.POST.get("attempt", ""))

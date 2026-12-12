@@ -7,16 +7,23 @@
     <h1>Browse</h1>
     <section class="mt-9" aria-labelledby="trending">
       <h2 class="mb-4 text-2xl font-semibold tracking-tight" id="trending">Trending</h2>
-      <a href="{% url 'film_detail' %}" class="film-card card overflow-hidden border border-white/10 bg-base-200 max-w-lg">
+      <a href="{% if request.user.is_authenticated %}{% url 'film_detail' %}{% else %}?play=1#sign-in{% endif %}" class="film-card card overflow-hidden border border-white/10 bg-base-200 max-w-lg">
         <img class="film-cover" src="{% static 'images/films/dummy-movie-1.jpg' %}" alt="" />
         <div class="card-body flex-row flex-wrap items-center justify-between gap-3 p-5">
           <div>
             <h3 class="card-title">{{ film.title }}</h3>
             <p class="text-sm text-base-content/70">{{ film.seconds }} seconds</p>
           </div>
-          <p class="badge badge-soft badge-primary flex-none">Free demo</p>
+          <p class="badge badge-soft badge-primary flex-none">Play film</p>
         </div>
       </a>
+      {% if not request.user.is_authenticated and request.GET.play == '1' %}
+        <section class="offer-panel" id="sign-in" aria-labelledby="login-heading">
+          <h2 id="login-heading">Log in to watch {{ film.title }}</h2>
+          <p>Your first $5 top-up unlocks 3 hours of viewing.</p>
+          <a class="btn btn-primary rounded-full" href="{% url 'home' %}?watch=1">Go to login</a>
+        </section>
+      {% endif %}
     </section>
   </main>
 {% endblock viewer_content %}

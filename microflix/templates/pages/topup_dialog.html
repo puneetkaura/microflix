@@ -4,15 +4,16 @@
   <div class="sheet-inner">
     <button type="button" class="dismiss btn btn-ghost btn-circle btn-sm" data-dismiss aria-label="Close">×</button>
     {% if not notice %}
-      <h2 id="fund-title">{% if destination == 'film_detail' and not balance %}Please top up your account.{% else %}Add funds{% endif %}</h2>
-      <p>Choose an amount to add to your Microflix balance.</p>
+      <h2 id="fund-title">{% if not offer %}Unlock 3 free hours{% else %}Add funds{% endif %}</h2>
+      <p>{% if not offer %}Add at least $5. Your free hours unlock when payment is confirmed.{% else %}Choose an amount to add to your Microflix balance.{% endif %}</p>
       <form method="post" action="{% url 'checkout_start' %}" class="fund-form">
         {% csrf_token %}
         <input type="hidden" name="destination" value="{{ destination }}" />
         <input type="hidden" name="attempt" value="{{ attempt_id }}" />
         <fieldset class="amounts">
           <legend class="sr-only">Top-up amount in US dollars</legend>
-          <label><input type="radio" name="amount" value="1000" checked /><span>$10</span></label>
+          <label><input type="radio" name="amount" value="500" checked /><span>$5</span></label>
+          <label><input type="radio" name="amount" value="1000" /><span>$10</span></label>
           <label><input type="radio" name="amount" value="1500" /><span>$15</span></label>
         </fieldset>
         <button class="btn btn-primary rounded-full" type="submit" name="card" value="manual">Continue to payment</button>
@@ -30,9 +31,10 @@
       <div class="result-mark success" aria-hidden="true"><svg viewBox="0 0 40 40"><path pathLength="1" d="m10 20 7 7 14-15"/></svg></div>
       <h2 id="fund-title">You’re all set{% if request.user.name %}, {{ request.user.name }}{% endif %}.</h2>
       <p><strong>${{ top_up.dollars|floatformat:2 }} added.</strong> Your balance is <strong>${{ balance|floatformat:2 }}</strong>.</p>
-      {% if destination == 'film_detail' %}
+      {% if offer.top_up_id == top_up.pk %}<p>Your 3 free viewing hours are unlocked.</p>{% endif %}
+      {% if destination == 'film_detail' and offer.remaining_ms %}
         <button class="btn btn-primary rounded-full" type="button" data-play>Play video</button>
-      {% else %}<button class="btn btn-primary rounded-full" type="button" data-dismiss>Back to profile</button>{% endif %}
+      {% else %}<a class="btn btn-primary rounded-full" href="{% url 'browse' %}">Browse films</a>{% endif %}
     {% elif notice == 'pending' %}
       <div class="result-mark pending" aria-hidden="true">···</div>
       <h2 id="fund-title">Confirming your payment</h2>

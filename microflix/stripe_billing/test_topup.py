@@ -1,19 +1,25 @@
+from datetime import timedelta
+
 import pytest
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from .checkout import reconcile
 from .checkout import record_decline
 from .models import TopUp
+from .models import ViewingOffer
+from .models import ViewingSession
 
 
 @pytest.mark.django_db
-def test_only_matching_paid_checkout_adds_dollars_once():
+def test_only_matching_paid_checkout_adds_dollars_once(client, monkeypatch):
     viewer = get_user_model().objects.create_user(
-        "viewer", stripe_test_customer_id="cus_demo",
+        "viewer",
+        stripe_test_customer_id="cus_demo",
     )
     row = TopUp.objects.create(
         user=viewer,
-        amount_cents=1500,
+        amount_cents=500,
         session_id="cs_test_demo",
         destination="film_detail",
     )
@@ -22,7 +28,7 @@ def test_only_matching_paid_checkout_adds_dollars_once():
         "id": "pi_test",
         "livemode": False,
         "currency": "usd",
-        "amount": 1500,
+        "amount": 500,
         "customer": "cus_demo",
         "metadata": metadata,
     }
@@ -38,7 +44,7 @@ def test_only_matching_paid_checkout_adds_dollars_once():
         "livemode": False,
         "mode": "payment",
         "currency": "usd",
-        "amount_total": 1500,
+        "amount_total": 500,
         "customer": "cus_demo",
         "metadata": metadata,
         "status": "complete",
@@ -47,7 +53,37 @@ def test_only_matching_paid_checkout_adds_dollars_once():
     }
     reconcile({**session, "customer": "cus_other"})
     assert TopUp.balance(viewer) == 0
+    assert not ViewingOffer.objects.exists()
     reconcile(session)
     reconcile(session)
     record_decline(intent)
     assert TopUp.balance(viewer) == row.dollars
+    offer = ViewingOffer.objects.get(user=viewer)
+    assert offer.remaining_ms == ViewingOffer.FREE_MILLISECONDS
+    second = TopUp.objects.create(user=viewer, amount_cents=1000)
+    reconcile(
+        {
+            **session,
+            "id": "cs_test_second",
+            "amount_total": 1000,
+            "metadata": {**metadata, "microflix_top_up": str(second.pk)},
+            "client_reference_id": str(second.pk),
+        },
+    )
+    assert ViewingOffer.objects.get(user=viewer).top_up_id == row.pk
+
+    client.force_login(viewer)
+    monkeypatch.setattr(
+        "microflix.catalog.player_url", lambda **kwargs: "https://example.org/player",
+    )
+    offer.remaining_ms = 1000
+    offer.save()
+    play = "/films/dummy-movie-1/play/"
+    usage = client.post(play).json()["usage"]
+    ViewingSession.objects.update(started_at=timezone.now() - timedelta(minutes=1))
+    remaining = 400
+    for watched in (600, 600, 200):
+        assert client.post(usage, {"watched": watched}).json()["remaining"] == remaining
+    assert client.post(usage, {"watched": 2000}).json()["remaining"] == 0
+    assert client.post(play).json() == {"exhausted": True}
+    assert TopUp.balance(viewer) == row.dollars + second.dollars

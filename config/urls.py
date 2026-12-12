@@ -20,6 +20,7 @@ urlpatterns = [
     path("profile/", wallet.profile, name="viewer_profile"),
     path("films/dummy-movie-1/", catalog.film_detail, name="film_detail"),
     path("films/dummy-movie-1/play/", catalog.playback, name="playback"),
+    path("viewing/<uuid:pk>/usage/", catalog.viewing_usage, name="viewing_usage"),
     path("top-ups/start/", wallet.checkout_start, name="checkout_start"),
     path("top-ups/<uuid:pk>/cancel/", wallet.checkout_cancel, name="checkout_cancel"),
     path("top-ups/<uuid:pk>/return/", wallet.checkout_return, name="checkout_return"),

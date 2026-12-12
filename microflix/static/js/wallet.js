@@ -20,13 +20,15 @@ function hideSheet() {
     { duration: 120, easing: "ease-in" }).finished.then(close, close);
 }
 
-function connectPlayer(screen, url) {
+function connectPlayer(screen, ticket) {
   const player = document.createElement("iframe");
   player.title = document.querySelector(".film-page h1").textContent;
   player.allow = "autoplay; fullscreen; picture-in-picture; encrypted-media";
   player.allowFullscreen = true;
+  // The player.js receiver verifies messages against its embedding origin.
+  player.referrerPolicy = "origin";
   player.setAttribute("aria-hidden", "true");
-  player.src = url;
+  player.src = ticket.url;
 
   // A cross-origin iframe can fire load even when its document failed to load.
   // Mux emits the player.js ready message once its controls are available.
@@ -45,6 +47,7 @@ function connectPlayer(screen, url) {
       if (signal?.context !== "player.js" || signal.event !== "ready") return;
       clearTimeout(timeout);
       window.removeEventListener("message", ready);
+      meterPlayback(player, ticket, signal.version);
       player.removeAttribute("aria-hidden");
       resolve(player);
     }
@@ -53,7 +56,110 @@ function connectPlayer(screen, url) {
   });
 }
 
-async function play(initialUrl) {
+function meterPlayback(player, ticket, version) {
+  const origin = "https://player.mux.com";
+  const feedback = document.querySelector("#play-status");
+  const listeners = new AbortController();
+  const options = { signal: listeners.signal };
+  let playing = false;
+  let position = 0;
+  let lastUpdate = performance.now();
+  let watched = 0;
+  let limit = ticket.remaining;
+  let lastAck = 0;
+  let closed = false;
+
+  function showTime() {
+    const seconds = Math.ceil(Math.max(0, limit - watched) / 1000);
+    const pad = value => String(value).padStart(2, "0");
+    const display = document.querySelector("[data-time-left]");
+    if (display) display.textContent = Math.floor(seconds / 3600) + "h " +
+      pad(Math.floor(seconds / 60) % 60) + "m " + pad(seconds % 60) + "s";
+  }
+
+  function stop(message, retry) {
+    if (closed) return;
+    closed = true;
+    clearInterval(interval);
+    listeners.abort();
+    player.remove();
+    feedback.textContent = message;
+    playForm.parentElement.querySelector(".play-overlay").hidden = !retry;
+  }
+
+  function body() {
+    const fields = new FormData(playForm);
+    fields.set("watched", Math.floor(watched));
+    return fields;
+  }
+
+  async function sync() {
+    try {
+      const response = await fetch(ticket.usage, {
+        method: "POST", body: body(), keepalive: true, signal: AbortSignal.timeout(7000)
+      });
+      if (!response.ok || response.redirected) throw new Error();
+      const result = await response.json();
+      if (result.counted < lastAck) return;
+      lastAck = result.counted;
+      limit = Math.min(limit, result.counted + result.remaining);
+      showTime();
+      if (watched >= limit) stop("Your three free hours are used. Paid playback is coming later.", false);
+    } catch {
+      stop("We lost your viewing session. Check your connection and press Play to reconnect.", true);
+    }
+  }
+
+  function receive(event) {
+    if (event.origin !== origin || event.source !== player.contentWindow) return;
+    let data = event.data;
+    if (typeof data === "string") {
+      try { data = JSON.parse(data); } catch { return; }
+    }
+    if (data?.context !== "player.js") return;
+    const now = performance.now();
+    if (data.listener === "initial-paused") {
+      playing = data.value === false;
+    } else if (data.event === "play") {
+      playing = true;
+      lastUpdate = now;
+    } else if (data.event === "timeupdate" && Number.isFinite(data.value?.seconds)) {
+      const next = data.value.seconds * 1000;
+      const elapsed = now - lastUpdate;
+      const advanced = next - position;
+      // Ignore seek jumps. A stalled playhead consumes no free time.
+      if (playing && advanced > 0 && advanced <= elapsed * 2 + 200) {
+        watched = Math.min(limit, watched + Math.min(advanced, elapsed));
+        showTime();
+      }
+      position = next;
+      lastUpdate = now;
+      if (watched >= limit) {
+        sync();
+        stop("Your three free hours are used. Paid playback is coming later.", false);
+      }
+    } else if (data.event === "pause" || data.event === "ended") {
+      playing = false;
+      sync();
+    }
+  }
+
+  const interval = setInterval(() => { if (playing || watched - lastAck >= 1) sync(); }, 3000);
+  window.addEventListener("message", receive, options);
+  window.addEventListener("pagehide", () => navigator.sendBeacon(ticket.usage, body()), options);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) sync(); }, options);
+  for (const event of ["timeupdate", "play", "pause", "ended"]) {
+    player.contentWindow.postMessage(JSON.stringify({
+      context: "player.js", version, method: "addEventListener", value: event, listener: event
+    }), origin);
+  }
+  // Autoplay may have fired before the ready message and subscriptions.
+  player.contentWindow.postMessage(JSON.stringify({
+    context: "player.js", version, method: "getPaused", listener: "initial-paused"
+  }), origin);
+}
+
+async function play() {
   if (!playForm || openingPlayer) return;
   openingPlayer = true;
   const screen = document.querySelector("#screen");
@@ -62,26 +168,30 @@ async function play(initialUrl) {
   trigger.hidden = true;
   feedback.textContent = "Opening the player…";
   try {
-    let url = initialUrl;
-    if (!url) {
-      const response = await fetch(playForm.action, {
-        method: "POST", body: new FormData(playForm), signal: AbortSignal.timeout(15000)
-      });
-      if (response.redirected) { location.assign(response.url); return; }
-      if (response.status === 402) {
-        trigger.hidden = false;
-        feedback.textContent = "";
-        if (sheet.dataset.state) location.assign("?fund=1");
-        else showSheet();
+    const response = await fetch(playForm.action, {
+      method: "POST", body: new FormData(playForm), signal: AbortSignal.timeout(15000)
+    });
+    if (response.redirected) { location.assign(response.url); return; }
+    if (response.status === 402) {
+      trigger.hidden = false;
+      feedback.textContent = "";
+      if (sheet.dataset.state) location.assign("?fund=1");
+      else showSheet();
+      return;
+    }
+    if (response.status === 403) {
+      if ((await response.json()).exhausted) {
+        if (sheet.open) hideSheet();
+        feedback.textContent = "Your three free hours are used. Paid playback is coming later.";
         return;
       }
-      if (!response.ok) throw new Error();
-      ({ url } = await response.json());
     }
+    if (!response.ok) throw new Error();
+    const ticket = await response.json();
     if (sheet.open) hideSheet();
-    const player = await connectPlayer(screen, url);
+    const player = await connectPlayer(screen, ticket);
     feedback.textContent = "";
-    if (!initialUrl) player.focus();
+    player.focus();
   } catch {
     if (sheet.open && !sheet.dataset.closing) hideSheet();
     feedback.textContent = "The film couldn’t load. Check your connection and try again.";
@@ -159,6 +269,12 @@ async function showResult(url) {
     element.textContent = total;
     if (next.dataset.state === "paid") element.classList.add("fresh-balance");
   });
+  const offer = page.querySelector("[data-offer]");
+  if (offer) document.querySelector("[data-offer]").replaceWith(offer);
+  for (const selector of ["[data-reload]", ".play-overlay"]) {
+    const control = document.querySelector(selector);
+    if (control) control.hidden = page.querySelector(selector).hidden;
+  }
   const receipts = page.querySelector("[data-history]");
   if (receipts) document.querySelector("[data-history]").replaceWith(receipts);
 }
@@ -292,5 +408,4 @@ if (sheet.dataset.state === "paid") {
   document.querySelectorAll("[data-balance]").forEach(el => el.classList.add("fresh-balance"));
 }
 
-const initialPlayerUrl = document.querySelector("#screen")?.dataset.playerUrl;
-if (initialPlayerUrl) play(initialPlayerUrl);
+if (document.querySelector("[data-start-player]")) play();

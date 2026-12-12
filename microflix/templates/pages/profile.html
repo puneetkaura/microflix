@@ -23,15 +23,19 @@
       </div>
       <form method="post" action="{% url 'viewer_logout' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm rounded-full min-h-11">Log out</button></form>
     </header>
+    <div data-offer>
+      {% if not offer %}{% include "pages/viewing_offer.html" %}
+      {% else %}<p class="demo-note">Free viewing remaining · {{ offer.time_left }}</p>{% endif %}
+    </div>
     <section class="wallet-card card" aria-labelledby="balance-title">
       <h2 id="balance-title">Available balance</h2>
       <p class="balance-figure" data-balance>${{ balance|floatformat:2 }}</p>
-      <a class="btn btn-primary rounded-full" data-open-funds href="?fund=1">Add funds</a>
+      <a class="btn btn-outline rounded-full" data-open-funds href="?fund=1" data-reload {% if not offer %}hidden{% endif %}>Add funds</a>
     </section>
     <section id="billing" class="history" aria-labelledby="billing-title">
       <h2 id="billing-title">Billing</h2>
       <h3 class="font-semibold">Viewing charges</h3>
-      <p class="mb-6">Playback is free during this demo. Your top-ups stay in your balance.</p>
+      <p class="mb-6">Free viewing uses your welcome hours. Your dollar balance is available for future paid viewing.</p>
       <h3 class="font-semibold">Recent top-ups</h3>
       <div data-history>
         {% for item in recent %}

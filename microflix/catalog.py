@@ -19,6 +19,7 @@ from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.shortcuts import render
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.utils.crypto import salted_hmac
@@ -28,6 +29,8 @@ from django.views.decorators.http import require_POST
 
 from microflix.playback import player_url
 from microflix.stripe_billing.models import TopUp
+from microflix.stripe_billing.models import ViewingOffer
+from microflix.stripe_billing.models import ViewingSession
 from microflix.stripe_billing.wallet import wallet_context
 from microflix.users.models import ViewerLoginChallenge
 
@@ -124,11 +127,21 @@ def _pending_challenge(request):
     return challenges.filter(pk=pending_id).first()
 
 
+def _after_login(user, watch):
+    if watch:
+        return redirect("film_detail")
+    if ViewingOffer.objects.filter(user=user).exists():
+        return redirect("browse")
+    return redirect("viewer_profile")
+
+
 @never_cache
 @require_http_methods(["GET", "POST"])
 def home(request):
+    watch = request.GET.get("watch") == "1"
+    home_url = reverse("home", query={"watch": "1"} if watch else None)
     if request.user.is_authenticated:
-        return redirect("browse")
+        return redirect("film_detail" if watch else "browse")
 
     challenge = _pending_challenge(request)
     email = challenge.email if challenge else ""
@@ -139,16 +152,16 @@ def home(request):
             if challenge:
                 challenge.delete()
             request.session.pop("viewer_challenge", None)
-            return redirect("home")
+            return redirect(home_url)
         if action == "verify" and challenge:
             error = _verify(request, challenge)
             if not error:
-                return redirect("browse")
+                return _after_login(request.user, watch)
         elif action == "send":
             email = challenge.email if challenge else request.POST.get("email", "")
             error = _send_code(request, email, challenge)
             if not error:
-                return redirect("home")
+                return redirect(home_url)
         else:
             error = "Enter your email to request a code."
 
@@ -156,6 +169,8 @@ def home(request):
         request,
         "pages/home.html",
         {
+            "watch": watch,
+            "home_url": home_url,
             "pending": bool(challenge and challenge.pk),
             "email": email,
             "error": error,
@@ -164,21 +179,24 @@ def home(request):
 
 
 @never_cache
-@login_required(login_url="home", redirect_field_name=None)
 def browse(request):
     return render(
         request,
         "pages/browse.html",
-        {"film": FEATURED, "balance": TopUp.balance(request.user)},
+        {
+            "film": FEATURED,
+            "balance": TopUp.balance(request.user)
+            if request.user.is_authenticated
+            else None,
+        },
     )
 
 
 @never_cache
-@login_required(login_url="home", redirect_field_name=None)
 def film_detail(request):
+    if not request.user.is_authenticated:
+        return redirect(reverse("home", query={"watch": "1"}))
     context = wallet_context(request, "film_detail")
-    if context["balance"] > 0 and not (context["notice"] or context["fund"]):
-        context["player_src"] = player_url()
     return render(
         request,
         "pages/film_detail.html",
@@ -190,14 +208,54 @@ def film_detail(request):
 @login_required(login_url="home", redirect_field_name=None)
 @require_POST
 def playback(request):
-    if TopUp.balance(request.user) <= 0:
+    offer = ViewingOffer.objects.filter(user=request.user).first()
+    if not offer:
         return JsonResponse({"top_up": True}, status=402)
+    if not offer.remaining_ms:
+        return JsonResponse({"exhausted": True}, status=403)
     url = player_url(autoplay=True)
     if not url:
         return JsonResponse(
-            {"message": "The player is unavailable. Try again shortly."}, status=503,
+            {"message": "The player is unavailable. Try again shortly."},
+            status=503,
         )
-    return JsonResponse({"url": url})
+    session = ViewingSession.objects.create(offer=offer)
+    return JsonResponse(
+        {
+            "url": url,
+            "usage": reverse("viewing_usage", args=[session.pk]),
+            "remaining": offer.remaining_ms,
+        },
+    )
+
+
+@never_cache
+@login_required(login_url="home", redirect_field_name=None)
+@require_POST
+@transaction.atomic
+def viewing_usage(request, pk):
+    try:
+        watched = int(request.POST.get("watched", ""))
+    except ValueError:
+        return JsonResponse({"error": "Invalid viewing time."}, status=400)
+    if watched < 0:
+        return JsonResponse({"error": "Invalid viewing time."}, status=400)
+
+    offer = ViewingOffer.objects.select_for_update().filter(user=request.user).first()
+    session = ViewingSession.objects.filter(pk=pk, offer=offer).first()
+    if not session:
+        return HttpResponseNotFound()
+    elapsed = int((timezone.now() - session.started_at).total_seconds() * 1000)
+    # The player sends cumulative milliseconds so a retry never counts twice.
+    delta = min(offer.remaining_ms, max(0, min(elapsed, watched) - session.counted_ms))
+    if delta:
+        session.counted_ms += delta
+        session.save(update_fields=["counted_ms"])
+        offer.remaining_ms -= delta
+        offer.save(update_fields=["remaining_ms"])
+    return JsonResponse(
+        {"remaining": offer.remaining_ms, "counted": session.counted_ms},
+    )
 
 
 @never_cache

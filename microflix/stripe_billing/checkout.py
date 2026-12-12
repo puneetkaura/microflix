@@ -11,6 +11,7 @@ from django.utils import timezone
 from microflix.users.models import User
 
 from .models import TopUp
+from .models import ViewingOffer
 
 
 def sandbox_client():
@@ -148,6 +149,13 @@ def reconcile(session, event_type=""):
     elif session.get("status") == "complete" and row.status == TopUp.Status.OPEN:
         row.status = TopUp.Status.PENDING
     row.save()
+    if (
+        row.status == TopUp.Status.PAID
+        and row.amount_cents >= ViewingOffer.MIN_TOP_UP_CENTS
+    ):
+        ViewingOffer.objects.get_or_create(
+            user_id=row.user_id, defaults={"top_up": row},
+        )
 
 
 def record_decline(intent):
