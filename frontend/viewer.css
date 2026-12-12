@@ -51,7 +51,7 @@
   justify-content: center;
   padding: 3rem 2.5rem;
 }
-.entry-brand { margin: 0 0 clamp(1.3rem, 5cqi, 2rem); color: #fff; font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif; font-size: clamp(2.5rem, 20cqi, 6rem); font-weight: 950; line-height: 1; letter-spacing: -.065em; text-transform: uppercase; white-space: nowrap; }
+.entry-brand { margin: 0 0 clamp(1.3rem, 5cqi, 2rem); color: #fff; font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif; font-size: 2.5rem; font-size: clamp(1.875rem, 16.5cqi, 4.75rem); font-weight: 950; line-height: 1.08; letter-spacing: -.065em; text-transform: uppercase; white-space: nowrap; }
 .entry-brand span { color: #e50914; }
 .entry-headline { margin-bottom: 1.1rem; font-size: clamp(1.75rem, 3.6vw, 2.7rem); font-weight: 750; line-height: 1.08; letter-spacing: -.03em; }
 @font-face {
