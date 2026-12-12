@@ -1,7 +1,7 @@
 {% extends "pages/viewer_base.html" %}
 {% load static %}
 {% block title %}{{ film.title }} · Microflix{% endblock title %}
-{% block javascript %}<link rel="preconnect" href="https://player.mux.com" /><script defer src="{% static 'js/player.js' %}"></script>{% endblock javascript %}
+{% block javascript %}<link rel="preconnect" href="https://stream.mux.com" crossorigin /><script defer src="{% static 'vendor/mux-player-3.14.1.js' %}"></script><script defer src="{% static 'js/player.js' %}"></script>{% endblock javascript %}
 {% block viewer_content %}
   <main class="film-page">
     <div class="player-heading">

@@ -34,12 +34,22 @@ def accept_card(intent):
         return False
     if not intent.get("payment_method") or not intent.get("customer"):
         return False
-    return bool(
-        ViewerCardSetup.objects.filter(
-            setup_intent_id=intent["id"],
-            viewer__stripe_test_customer_id=intent["customer"],
-        ).update(payment_method_id=intent["payment_method"]),
+    current = ViewerCardSetup.objects.filter(
+        setup_intent_id=intent["id"],
+        viewer__stripe_test_customer_id=intent["customer"],
     )
+    if current.filter(
+        viewer__billingaccount__isnull=False, payment_method_id="",
+    ).exists():
+        if not settings.STRIPE_SECRET_KEY.startswith(("sk_test_", "rk_test_")):
+            return False
+        gateway = stripe.StripeClient(settings.STRIPE_SECRET_KEY).v1
+        gateway.customers.update(
+            intent["customer"],
+            {"invoice_settings": {"default_payment_method": intent["payment_method"]}},
+            options={"idempotency_key": f"microflix-default-{intent['id']}"},
+        )
+    return bool(current.update(payment_method_id=intent["payment_method"]))
 
 
 def current_intent(api, setup):
@@ -97,7 +107,8 @@ def card_setup(request):
 def save_card(fields, setup, destination):
     if fields.get("generation") != str(setup.generation):
         return JsonResponse(
-            {"error": "This rehearsal was reset. Refresh to start again."}, status=409,
+            {"error": "This rehearsal was reset. Refresh to start again."},
+            status=409,
         )
     if setup.payment_method_id:
         return JsonResponse({"next": destination})

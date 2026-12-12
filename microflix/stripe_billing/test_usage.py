@@ -11,10 +11,14 @@ from .models import ViewingSession
 
 @pytest.mark.django_db
 def test_viewing_is_metered_without_deposit_and_receipts_are_private(
-    client, user, demo_film, monkeypatch,
+    client,
+    user,
+    demo_film,
+    monkeypatch,
 ):
     monkeypatch.setattr(
-        "microflix.catalog.player_url", lambda **kwargs: "https://example.org/player",
+        "microflix.catalog.playback_media",
+        lambda **kwargs: {"playback_id": "fixture", "tokens": {}},
     )
     client.force_login(user)
     demo_film.cents_per_second = 10
@@ -22,9 +26,15 @@ def test_viewing_is_metered_without_deposit_and_receipts_are_private(
     play = f"/films/{demo_film.slug}/play/"
     ticket = client.post(play).json()
     ViewingSession.objects.update(started_at=timezone.now() - timedelta(minutes=1))
+    partial_ms = 3700
+    partial = client.post(ticket["usage"], {"watched": partial_ms, "finish": 1}).json()
+    assert partial["counted"] == partial_ms
+    assert partial["usage_cents"] == 3 * demo_film.cents_per_second
+    assert "Rounded down" in partial["receipt_html"]
     for cumulative in (5000, 5000, 4000):
         result = client.post(
-            ticket["usage"], {"watched": cumulative, "finish": 1},
+            ticket["usage"],
+            {"watched": cumulative, "finish": 1},
         ).json()
         assert "$0.50" in result["receipt_html"]
     demo_film.cents_per_second = 0

@@ -1,0 +1,18 @@
+{% autoescape off %}Microflix
+{% if test_mode %}Test usage receipt{% else %}Your usage receipt{% endif %}
+
+Invoice {{ invoice_number }}
+{% if usage_period %}Usage period · {{ usage_period }}
+{% endif %}{% if test_mode %}Test payment amount{% else %}Amount paid{% endif %} · {{ amount }}
+{% if test_mode %}
+This payment was simulated in Stripe test mode.
+{% endif %}{% if usage_lines %}
+Viewing charges
+{% for line in usage_lines %}- {{ line.film_title }} · {{ line.billable_seconds }} billable second{{ line.billable_seconds|pluralize }} × {{ line.rate }} = {{ line.amount }}
+{% endfor %}{% endif %}
+Sign in to Microflix to see your viewing usage.
+{{ usage_url }}
+{% if stripe_invoice_url %}
+View invoice on Stripe
+{{ stripe_invoice_url }}
+{% endif %}{% endautoescape %}

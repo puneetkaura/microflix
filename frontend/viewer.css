@@ -134,7 +134,7 @@
 .film-page { max-width: 67rem; }
 .player-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .player-heading .close-player { flex: none; width: 44px; height: 44px; background: var(--color-base-200); border: 1px solid var(--color-base-300); }
-.film-cover, .screen iframe { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
+.film-cover, .screen mux-player { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
 .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 1.25rem; }
 .screen { aspect-ratio: 16/9; position: relative; background: #0a0a0a; border-radius: 1rem; overflow: hidden; margin-bottom: 1.4rem; }
 .play-overlay { position: absolute; bottom: 1rem; left: 1rem; }
@@ -168,10 +168,9 @@
   .arch-services > div { grid-template-columns: 1fr; gap: .1rem; }
 }
 
-.screen > iframe { position: absolute; inset: 0; height: 100%; }
-.screen > iframe[aria-hidden="true"] { visibility: hidden; }
+.screen > mux-player { position: absolute; inset: 0; height: 100%; }
 .screen .play-overlay[hidden] { display: none; }
-.screen:has(noscript iframe) > .film-cover { display: none; }
+.screen:has(mux-player) > .film-cover { display: none; }
 .arch-services dd { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .arch-services dd span { color: var(--color-primary); }
 

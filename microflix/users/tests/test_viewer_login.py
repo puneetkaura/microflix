@@ -64,8 +64,8 @@ def test_guest_returns_to_selected_film(client, demo_film, monkeypatch):
     response = client.post(login_url, {"action": "verify", "code": "1234"}, follow=True)
     assert response.wsgi_request.path == film
     monkeypatch.setattr(
-        "microflix.catalog.player_url",
-        lambda **kwargs: "https://example.org/player",
+        "microflix.catalog.playback_media",
+        lambda **kwargs: {"playback_id": "fixture", "tokens": {}},
     )
     assert client.post(f"{film}play/").status_code == HTTPStatus.OK
 

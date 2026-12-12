@@ -2,48 +2,27 @@ const playForm = document.querySelector("#playback");
 let openingPlayer = false;
 
 function connectPlayer(screen, ticket) {
-  const player = document.createElement("iframe");
-  player.title = document.querySelector(".film-page h1").textContent;
-  player.allow = "autoplay; fullscreen; picture-in-picture; encrypted-media";
-  player.allowFullscreen = true;
-  // The player.js receiver verifies messages against its embedding origin.
-  player.referrerPolicy = "origin";
-  player.setAttribute("aria-hidden", "true");
-  player.src = ticket.url;
-
-  // A cross-origin iframe can fire load even when its document failed to load.
-  // Mux emits the player.js ready message once its controls are available.
-  return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      window.removeEventListener("message", ready);
-      player.remove();
-      reject(new Error("Player timed out"));
-    }, 15000);
-    function ready(event) {
-      if (event.origin !== "https://player.mux.com" || event.source !== player.contentWindow) return;
-      let signal = event.data;
-      if (typeof signal === "string") {
-        try { signal = JSON.parse(signal); } catch { return; }
-      }
-      if (signal?.context !== "player.js" || signal.event !== "ready") return;
-      clearTimeout(timeout);
-      window.removeEventListener("message", ready);
-      meterPlayback(player, ticket, signal.version);
-      player.removeAttribute("aria-hidden");
-      resolve(player);
-    }
-    window.addEventListener("message", ready);
-    screen.append(player);
-  });
+  if (!customElements.get("mux-player")) throw new Error("Player unavailable");
+  const player = document.createElement("mux-player");
+  player.setAttribute("stream-type", "on-demand");
+  player.setAttribute("playsinline", "");
+  player.setAttribute("preload", "auto");
+  player.setAttribute("autoplay", "any");
+  player.setAttribute("video-title", document.querySelector(".film-page h1").textContent);
+  player.tokens = ticket.media.tokens;
+  meterPlayback(player, ticket);
+  player.playbackId = ticket.media.playback_id;
+  screen.append(player);
+  return player;
 }
 
-function meterPlayback(player, ticket, version) {
-  const origin = "https://player.mux.com";
+function meterPlayback(player, ticket) {
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
-  let playing = false;
   let position = 0;
   let lastUpdate = performance.now();
+  let playing = false;
+  let normalSpeedOnly = true;
   let watched = 0;
   let lastAck = 0;
   let closed = false;
@@ -55,14 +34,16 @@ function meterPlayback(player, ticket, version) {
 
   function stop() {
     if (closed) return;
+    sample();
     closed = true;
     clearInterval(interval);
     listeners.abort();
-    player.contentWindow.postMessage(JSON.stringify({ context: "player.js", version, method: "pause" }), origin);
+    player.pause();
     player.inert = true;
   }
 
   function body() {
+    if (!closed) sample();
     const fields = new FormData(playForm);
     fields.set("watched", Math.floor(watched));
     return fields;
@@ -108,37 +89,39 @@ function meterPlayback(player, ticket, version) {
     }
   }
 
-  function receive(event) {
-    if (event.origin !== origin || event.source !== player.contentWindow) return;
-    let data = event.data;
-    if (typeof data === "string") {
-      try { data = JSON.parse(data); } catch { return; }
-    }
-    if (data?.context !== "player.js") return;
+  // played is the media engine's record of positions actually rendered. It
+  // remains available when mobile browsers coalesce timeupdate callbacks.
+  // Track repeated watches as well, since played merges overlapping ranges.
+  function sample() {
+    const next = player.currentTime * 1000;
+    if (!Number.isFinite(next)) return;
     const now = performance.now();
-    if (data.listener === "initial-paused") {
-      playing = data.value === false;
-    } else if (data.event === "play") {
-      playing = true;
-      lastUpdate = now;
-    } else if (data.event === "timeupdate" && Number.isFinite(data.value?.seconds)) {
-      const next = data.value.seconds * 1000;
-      const elapsed = now - lastUpdate;
-      const advanced = next - position;
-      // Ignore seek jumps. A stalled playhead accrues no charge.
-      if (playing && advanced > 0 && advanced <= elapsed * 2 + 200) {
-        watched += Math.min(advanced, elapsed);
-      }
-      position = next;
-      lastUpdate = now;
-    } else if (data.event === "ended") {
-      playing = false;
-      showReceipt();
-    } else if (data.event === "pause") {
-      playing = false;
-      sync();
+    const elapsed = now - lastUpdate;
+    const advance = next - position;
+    if (playing && !player.seeking && advance > 0 && advance <= elapsed * player.playbackRate + 250) {
+      watched += advance / (player.playbackRate || 1);
     }
+    const ranges = player.played;
+    if (ranges && normalSpeedOnly) {
+      let unique = 0;
+      for (let i = 0; i < ranges.length; i++) unique += (ranges.end(i) - ranges.start(i)) * 1000;
+      watched = Math.max(watched, unique);
+    }
+    position = next;
+    lastUpdate = now;
   }
+
+  player.addEventListener("ratechange", () => {
+    normalSpeedOnly = normalSpeedOnly && player.playbackRate === 1;
+    sample();
+  }, options);
+  player.addEventListener("playing", () => { sample(); playing = true; }, options);
+  player.addEventListener("timeupdate", sample, options);
+  player.addEventListener("seeking", () => { playing = false; sample(); }, options);
+  player.addEventListener("seeked", () => { sample(); playing = !player.paused; }, options);
+  player.addEventListener("waiting", () => { sample(); playing = false; }, options);
+  player.addEventListener("pause", () => { sample(); playing = false; sync(); }, options);
+  player.addEventListener("ended", () => { sample(); playing = false; showReceipt(); }, options);
 
   retry.addEventListener("click", showReceipt);
   for (const link of document.querySelectorAll('a[href="' + done.getAttribute("href") + '"]')) {
@@ -161,18 +144,8 @@ function meterPlayback(player, ticket, version) {
     }
   });
   const interval = setInterval(() => { if (playing || watched - lastAck >= 1) sync(); }, 3000);
-  window.addEventListener("message", receive, options);
   window.addEventListener("pagehide", () => navigator.sendBeacon(ticket.usage, body()), options);
   document.addEventListener("visibilitychange", () => { if (document.hidden) sync(); }, options);
-  for (const event of ["timeupdate", "play", "pause", "ended"]) {
-    player.contentWindow.postMessage(JSON.stringify({
-      context: "player.js", version, method: "addEventListener", value: event, listener: event
-    }), origin);
-  }
-  // Autoplay may have fired before the ready message and subscriptions.
-  player.contentWindow.postMessage(JSON.stringify({
-    context: "player.js", version, method: "getPaused", listener: "initial-paused"
-  }), origin);
 }
 
 async function play(initialTicket) {
@@ -195,7 +168,7 @@ async function play(initialTicket) {
     }
     const player = await connectPlayer(screen, ticket);
     feedback.textContent = "";
-    player.focus();
+    player.addEventListener("error", () => { feedback.textContent = "Playback was interrupted. Use the player to try again."; });
   } catch {
     feedback.textContent = "The film couldn’t load. Check your connection and try again.";
     trigger.textContent = "Retry player";

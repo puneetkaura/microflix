@@ -1,7 +1,7 @@
 {% extends "pages/viewer_base.html" %}
 {% load static l10n %}
 {% block title %}Browse · Microflix{% endblock title %}
-{% block javascript %}<script defer src="{% static 'js/browse.js' %}"></script>{% endblock javascript %}
+{% block javascript %}{% if request.user.is_authenticated %}<link rel="preconnect" href="https://stream.mux.com" crossorigin /><link rel="prefetch" href="{% static 'vendor/mux-player-3.14.1.js' %}" as="script" />{% endif %}<script defer src="{% static 'js/browse.js' %}"></script>{% endblock javascript %}
 {% block viewer_content %}
   <main class="directory">
     {% if request.user.name %}<p class="greeting">Welcome back, {{ request.user.name }}.</p>{% endif %}
@@ -36,7 +36,7 @@
             <div id="rate-{{ film.pk }}">
               {% if film.cents_per_second %}
                 <p class="catalog-price">{{ film.cents_per_second }}¢ <span>/ sec</span></p>
-                {% if film.duration_seconds %}<p class="catalog-full-price">${{ film.full_watch_price|floatformat:2 }} for the full clip</p>{% endif %}
+                {% if film.duration_seconds %}<p class="catalog-full-price">${{ film.full_watch_price|floatformat:2 }} for the full clip</p>{% endif %}<p class="catalog-full-price">Rounded down to whole seconds</p>
               {% else %}<p class="catalog-price free-price">Free</p>{% endif %}
             </div>
             <span class="btn btn-outline rounded-full" aria-hidden="true">{% if request.user.is_authenticated %}▶ Play{% else %}Login{% endif %}</span>

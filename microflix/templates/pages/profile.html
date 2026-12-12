@@ -21,6 +21,7 @@
         {% if saved %}<p class="save-notice" role="status">✓ Name saved</p>{% endif %}
       </div>
     </header>
+    <a class="btn btn-outline mt-6 rounded-full" href="{% url 'viewer_usage' %}">Usage &amp; payments</a>
     {% if request.user.viewercardsetup %}
       <section class="mt-6">
         <h2 class="text-xl font-semibold">Payment method</h2>

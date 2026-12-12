@@ -1,0 +1,19 @@
+{% extends "account/email/message.html" %}
+
+{% block preview %}Enter your code on the Microflix sign-in screen within {{ lifetime_minutes }} minutes.{% endblock preview %}
+{% block heading %}Your sign-in code{% endblock heading %}
+{% block content %}
+  {# djlint:off H021 #}
+  <p style="margin:0 0 20px;">Enter this code on the Microflix sign-in screen. It expires in {{ lifetime_minutes }} minutes.</p>
+  <p style="margin:0 0 24px;
+            padding:16px;
+            background-color:#101012;
+            border:1px solid #414046;
+            border-radius:8px;
+            text-align:center;
+            color:#fff;
+            font:700 32px/1.2 'Courier New',monospace;
+            letter-spacing:5px">{{ code }}</p>
+  <p style="margin:0;color:#c5c6ca;font-size:14px;">If you didn’t request this code, you can ignore this email.</p>
+  {# djlint:on #}
+{% endblock content %}

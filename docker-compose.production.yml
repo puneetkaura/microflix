@@ -17,23 +17,35 @@ services:
     cpus: 2.0
     mem_limit: 4g
     logging: *logging
-    environment:
+    environment: &app-environment
       DJANGO_SETTINGS_MODULE: config.settings.production
       DJANGO_ALLOWED_HOSTS: microflix.site
       MUX_PLAYBACK_ID: ${MUX_PLAYBACK_ID:-}
       MUX_SIGNING_KEY_ID: ${MUX_SIGNING_KEY_ID:-}
       MUX_SIGNING_PRIVATE_KEY: ${MUX_SIGNING_PRIVATE_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      METRONOME_API_TOKEN: ${METRONOME_API_TOKEN:-}
       METRONOME_WEBHOOK_SECRET: ${METRONOME_WEBHOOK_SECRET:-}
       STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
-    env_file:
+    env_file: &app-env-files
       - .envs/.production/.django
       - .envs/.production/.postgres
     volumes:
       - production_django_media:/app/microflix/media
     command: /start
+
+  billing:
+    image: microflix_production_django
+    init: true
+    restart: unless-stopped
+    cpus: 0.2
+    mem_limit: 192m
+    logging: *logging
+    environment: *app-environment
+    env_file: *app-env-files
+    command: python manage.py process_viewing_billing
 
   nginx:
     build:

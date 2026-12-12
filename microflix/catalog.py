@@ -14,7 +14,6 @@ from django.contrib.auth import login
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import make_password
-from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Max
 from django.db.models import Q
@@ -35,11 +34,13 @@ from django.views.decorators.http import require_POST
 from microflix.films.models import STAR_SCORES
 from microflix.films.models import Film
 from microflix.films.models import FilmRating
-from microflix.playback import player_url
+from microflix.metronome.billing import record_increment
+from microflix.playback import playback_media
 from microflix.stripe_billing.card_setup import enrollment
 from microflix.stripe_billing.card_setup import needs_card
 from microflix.stripe_billing.card_setup import setup_url
 from microflix.stripe_billing.models import ViewingSession
+from microflix.transactional_email import sign_in_code
 from microflix.users.models import ViewerLoginChallenge
 
 DEMO_CODE = "1234"
@@ -75,12 +76,11 @@ def _send_code(request, email, previous):
     )
     challenge.code_digest = _digest(challenge, DEMO_CODE)
     try:
-        send_mail(
-            "Your Microflix sign-in code",
-            render_to_string("account/email/viewer_code.txt", {"code": DEMO_CODE}),
-            None,
-            [email],
-        )
+        sign_in_code(
+            recipient=email,
+            code=DEMO_CODE,
+            lifetime_minutes=CODE_LIFETIME // 60,
+        ).send()
     except AnymailError, SMTPException, OSError:
         return "We couldn't send the email. Check the address and try again."
 
@@ -141,7 +141,9 @@ def _pending_challenge(request):
     return challenges.filter(pk=pending_id).first()
 
 
-def after_login(viewer, watch):
+def after_login(viewer, watch, *, usage):
+    if usage:
+        return redirect("viewer_usage")
     if needs_card(viewer):
         return redirect(setup_url(watch))
     return redirect("film_detail", slug=watch.slug) if watch else redirect("browse")
@@ -151,9 +153,13 @@ def after_login(viewer, watch):
 @require_http_methods(["GET", "POST"])
 def home(request):
     watch = _selected_film(request.GET.get("watch"))
-    home_url = reverse("home", query={"watch": watch.slug} if watch else None)
+    usage = request.GET.get("next") == reverse("viewer_usage")
+    query = {"next": reverse("viewer_usage")} if usage else {}
+    if watch:
+        query["watch"] = watch.slug
+    home_url = reverse("home", query=query)
     if request.user.is_authenticated:
-        return after_login(request.user, watch)
+        return after_login(request.user, watch, usage=usage)
 
     challenge = _pending_challenge(request)
     email = challenge.email if challenge else ""
@@ -168,7 +174,7 @@ def home(request):
         if action == "verify" and challenge:
             error = _verify(request, challenge)
             if not error:
-                return after_login(request.user, watch)
+                return after_login(request.user, watch, usage=usage)
         elif action == "send":
             email = challenge.email if challenge else request.POST.get("email", "")
             error = _send_code(request, email, challenge)
@@ -325,12 +331,11 @@ def playback(request, slug):
 
 
 def _playback_ticket(film, viewer):
-    url = player_url(
+    media = playback_media(
         playback_id=film.playback_id,
         duration_seconds=film.duration_seconds,
-        autoplay=True,
     )
-    if not url:
+    if not media:
         return {"message": "The player is unavailable. Try again shortly."}, 503
     session = ViewingSession.objects.create(
         viewer=viewer,
@@ -339,7 +344,7 @@ def _playback_ticket(film, viewer):
     )
     return (
         {
-            "url": url,
+            "media": media,
             "usage": reverse("viewing_usage", args=[session.pk]),
             "receipt": reverse(
                 "film_detail",
@@ -382,7 +387,9 @@ def _settle_usage(user, pk, watched, *, receipt=False):
     elapsed = int((timezone.now() - session.started_at).total_seconds() * 1000)
     delta = min(elapsed, watched) - session.counted_ms
     if delta > 0:
+        previous = session.billed_seconds
         session.record(delta)
+        record_increment(session, previous)
     result = {"counted": session.counted_ms, "usage_cents": session.usage_cents}
     if receipt:
         result["receipt_html"] = render_to_string(

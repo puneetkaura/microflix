@@ -1,0 +1,51 @@
+{% extends "account/email/message.html" %}
+
+{% block preview %}{% if test_mode %}Test payment recorded{% else %}Payment received{% endif %} for Microflix invoice {{ invoice_number }}.{% endblock preview %}
+{% block heading %}{% if test_mode %}Test usage receipt{% else %}Your usage receipt{% endif %}{% endblock heading %}
+{% block content %}
+  {# djlint:off H021 #}
+  <p style="margin:0;color:#c5c6ca;">Invoice {{ invoice_number }}</p>
+  {% if usage_period %}<p style="margin:4px 0 0;color:#c5c6ca;">Usage period · {{ usage_period }}</p>{% endif %}
+  <div style="margin:24px 0;
+              padding:16px;
+              background-color:#101012;
+              border:1px solid #414046;
+              border-radius:8px">
+    <p style="margin:0;color:#c5c6ca;">{% if test_mode %}Test payment amount{% else %}Amount paid{% endif %}</p>
+    <p style="margin:4px 0 0;
+              color:#fff;
+              font-size:32px;
+              font-weight:bold;
+              line-height:1.2">{{ amount }}</p>
+  </div>
+  {% if test_mode %}<p style="margin:0 0 16px;">This payment was simulated in Stripe test mode.</p>{% endif %}
+  {% if usage_lines %}
+    <h2 style="margin:24px 0 8px;font-size:18px;">Viewing charges</h2>
+    <ul style="margin:0 0 24px;padding-left:20px;">
+      {% for line in usage_lines %}
+        <li style="margin:0 0 10px;">
+          <strong>{{ line.film_title }}</strong>
+          <br />
+          {{ line.billable_seconds }} billable second{{ line.billable_seconds|pluralize }} × {{ line.rate }} = {{ line.amount }}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  <p style="margin:0 0 16px;">Sign in to Microflix to see your viewing usage.</p>
+  <a href="{{ usage_url }}"
+     style="display:inline-block;
+            box-sizing:border-box;
+            border:12px solid #ffc786;
+            border-left-width:18px;
+            border-right-width:18px;
+            border-radius:8px;
+            background-color:#ffc786;
+            color:#271709;
+            font-weight:bold;
+            line-height:20px;
+            text-decoration:none">View my usage</a>
+  {% if stripe_invoice_url %}<p style="margin:20px 0 0;"><a href="{{ stripe_invoice_url }}"
+                                                            style="color:#ffc786;
+                                                                   text-decoration:underline">View invoice on Stripe</a></p>{% endif %}
+  {# djlint:on #}
+{% endblock content %}

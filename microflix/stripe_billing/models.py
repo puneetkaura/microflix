@@ -16,6 +16,7 @@ class ViewingSession(models.Model):
     film = models.ForeignKey("films.Film", null=True, on_delete=models.PROTECT)
     viewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     started_at = models.DateTimeField(auto_now_add=True)
+    round_down = models.BooleanField(default=True, db_default=True)
     counted_ms = models.PositiveIntegerField(default=0)
     billable_ms = models.PositiveIntegerField(default=0)
     rate_cents = models.PositiveSmallIntegerField(default=1)
@@ -41,7 +42,10 @@ class ViewingSession(models.Model):
         self.counted_ms += delta_ms
         if self.rate_cents:
             self.billable_ms += delta_ms
-            self.usage_cents = ((self.billable_ms + 999) // 1000) * self.rate_cents
+            rounding_offset = 0 if self.round_down else 999
+            self.usage_cents = (
+                (self.billable_ms + rounding_offset) // 1000
+            ) * self.rate_cents
         self.save(update_fields=["counted_ms", "billable_ms", "usage_cents"])
 
 
