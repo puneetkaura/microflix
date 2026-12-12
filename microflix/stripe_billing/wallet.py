@@ -19,6 +19,8 @@ from django.views.decorators.http import require_GET
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.http import require_POST
 
+from microflix.films.models import Film
+
 from .checkout import reconcile
 from .checkout import sandbox_client
 from .checkout import start_session
@@ -106,18 +108,25 @@ def checkout_start(request):
         pk = UUID(request.POST.get("attempt", ""))
     except ValueError:
         return HttpResponseBadRequest()
+    film = None
+    if destination == "film_detail":
+        film = get_object_or_404(
+            Film, slug=request.POST.get("film") or "dummy-movie-1", published=True,
+        )
     row, _ = TopUp.objects.get_or_create(
         pk=pk,
         defaults={
             "user": request.user,
             "amount_cents": int(request.POST["amount"]),
             "destination": destination,
+            "film": film,
             "test_visa": request.POST.get("card") == "demo",
         },
     )
     if (
         row.user_id != request.user.pk
         or row.destination != destination
+        or (row.film_id and row.film_id != getattr(film, "pk", None))
         or row.amount_cents != int(request.POST["amount"])
         or row.test_visa != (request.POST.get("card") == "demo")
     ):
@@ -206,4 +215,9 @@ def checkout_return(request, pk):
                     status=TopUp.Status.CANCELED,
                 )
     back = "&back=1" if request.GET.get("back") else ""
-    return redirect(f"{reverse(row.destination)}?topup={row.pk}{back}")
+    kwargs = (
+        {"slug": row.film.slug if row.film_id else "dummy-movie-1"}
+        if row.destination == "film_detail"
+        else None
+    )
+    return redirect(f"{reverse(row.destination, kwargs=kwargs)}?topup={row.pk}{back}")

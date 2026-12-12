@@ -12,7 +12,7 @@ from .models import ViewingSession
 
 
 @pytest.mark.django_db
-def test_only_matching_paid_checkout_adds_dollars_once(client, monkeypatch):
+def test_only_matching_paid_checkout_adds_dollars_once(client, monkeypatch, demo_film):
     viewer = get_user_model().objects.create_user(
         "viewer",
         stripe_test_customer_id="cus_demo",
@@ -74,11 +74,12 @@ def test_only_matching_paid_checkout_adds_dollars_once(client, monkeypatch):
 
     client.force_login(viewer)
     monkeypatch.setattr(
-        "microflix.catalog.player_url", lambda **kwargs: "https://example.org/player",
+        "microflix.catalog.player_url",
+        lambda **kwargs: "https://example.org/player",
     )
     offer.remaining_ms = 1000
     offer.save()
-    play = "/films/dummy-movie-1/play/"
+    play = f"/films/{demo_film.slug}/play/"
     usage = client.post(play).json()["usage"]
     ViewingSession.objects.update(started_at=timezone.now() - timedelta(minutes=1))
     remaining = 400

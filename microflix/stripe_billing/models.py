@@ -33,6 +33,9 @@ class TopUp(models.Model):
     session_id = models.CharField(max_length=255, unique=True, null=True)  # noqa: DJ001 - unset sessions must be distinct
     payment_intent_id = models.CharField(max_length=255, blank=True)
     destination = models.CharField(max_length=24)
+    film = models.ForeignKey(
+        "films.Film", null=True, blank=True, on_delete=models.SET_NULL,
+    )
     test_visa = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True)
@@ -84,6 +87,7 @@ class ViewingOffer(models.Model):
 
 class ViewingSession(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    film = models.ForeignKey("films.Film", null=True, on_delete=models.PROTECT)
     offer = models.ForeignKey(ViewingOffer, on_delete=models.CASCADE)
     started_at = models.DateTimeField(auto_now_add=True)
     counted_ms = models.PositiveIntegerField(default=0)

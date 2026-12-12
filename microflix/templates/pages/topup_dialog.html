@@ -8,6 +8,7 @@
       <p>{% if not offer %}Add at least $5. Your free hours unlock when payment is confirmed.{% else %}Choose an amount to add to your Microflix balance.{% endif %}</p>
       <form method="post" action="{% url 'checkout_start' %}" class="fund-form">
         {% csrf_token %}
+        {% if film %}<input type="hidden" name="film" value="{{ film.slug }}" />{% endif %}
         <input type="hidden" name="destination" value="{{ destination }}" />
         <input type="hidden" name="attempt" value="{{ attempt_id }}" />
         <fieldset class="amounts">

@@ -16,6 +16,7 @@ from django.core.mail import send_mail
 from django.db import transaction
 from django.http import HttpResponseNotFound
 from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
 from django.shortcuts import render
 from django.template.loader import render_to_string
@@ -27,6 +28,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.http import require_POST
 
+from microflix.films.models import Film
 from microflix.playback import player_url
 from microflix.stripe_billing.models import TopUp
 from microflix.stripe_billing.models import ViewingOffer
@@ -37,7 +39,12 @@ from microflix.users.models import ViewerLoginChallenge
 DEMO_CODE = "1234"
 CODE_LIFETIME = 600
 MAX_ATTEMPTS = 5
-FEATURED = {"title": "Dummy Movie 1", "seconds": 15, "cents_per_second": 1}
+
+
+def _selected_film(slug):
+    if slug == "1":  # Preserve previously shared sign-in and browse links.
+        slug = "dummy-movie-1"
+    return Film.objects.filter(published=True, slug=slug).first() if slug else None
 
 
 def _digest(challenge, code):
@@ -129,7 +136,7 @@ def _pending_challenge(request):
 
 def _after_login(user, watch):
     if watch:
-        return redirect("film_detail")
+        return redirect("film_detail", slug=watch.slug)
     if ViewingOffer.objects.filter(user=user).exists():
         return redirect("browse")
     return redirect("viewer_profile")
@@ -138,10 +145,10 @@ def _after_login(user, watch):
 @never_cache
 @require_http_methods(["GET", "POST"])
 def home(request):
-    watch = request.GET.get("watch") == "1"
-    home_url = reverse("home", query={"watch": "1"} if watch else None)
+    watch = _selected_film(request.GET.get("watch"))
+    home_url = reverse("home", query={"watch": watch.slug} if watch else None)
     if request.user.is_authenticated:
-        return redirect("film_detail" if watch else "browse")
+        return redirect("film_detail", slug=watch.slug) if watch else redirect("browse")
 
     challenge = _pending_challenge(request)
     email = challenge.email if challenge else ""
@@ -184,7 +191,8 @@ def browse(request):
         request,
         "pages/browse.html",
         {
-            "film": FEATURED,
+            "films": Film.objects.filter(published=True),
+            "selected": _selected_film(request.GET.get("play")),
             "balance": TopUp.balance(request.user)
             if request.user.is_authenticated
             else None,
@@ -193,33 +201,39 @@ def browse(request):
 
 
 @never_cache
-def film_detail(request):
+def film_detail(request, slug):
+    film = get_object_or_404(Film, published=True, slug=slug)
     if not request.user.is_authenticated:
-        return redirect(reverse("home", query={"watch": "1"}))
+        return redirect(reverse("home", query={"watch": film.slug}))
     context = wallet_context(request, "film_detail")
     return render(
         request,
         "pages/film_detail.html",
-        {"film": FEATURED, **context},
+        {"film": film, **context},
     )
 
 
 @never_cache
 @login_required(login_url="home", redirect_field_name=None)
 @require_POST
-def playback(request):
+def playback(request, slug):
+    film = get_object_or_404(Film, published=True, slug=slug)
     offer = ViewingOffer.objects.filter(user=request.user).first()
     if not offer:
         return JsonResponse({"top_up": True}, status=402)
     if not offer.remaining_ms:
         return JsonResponse({"exhausted": True}, status=403)
-    url = player_url(autoplay=True)
+    url = player_url(
+        playback_id=film.playback_id,
+        duration_seconds=film.duration_seconds,
+        autoplay=True,
+    )
     if not url:
         return JsonResponse(
             {"message": "The player is unavailable. Try again shortly."},
             status=503,
         )
-    session = ViewingSession.objects.create(offer=offer)
+    session = ViewingSession.objects.create(offer=offer, film=film)
     return JsonResponse(
         {
             "url": url,

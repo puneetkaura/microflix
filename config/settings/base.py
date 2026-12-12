@@ -95,6 +95,7 @@ THIRD_PARTY_APPS = [
 
 LOCAL_APPS = [
     "microflix.users",
+    "microflix.films",
     "microflix.stripe_billing",
     "microflix.metronome",
 ]

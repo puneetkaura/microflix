@@ -37,7 +37,7 @@
             <button class="btn btn-ghost btn-sm rounded-full min-h-11" name="action" value="send" formnovalidate>Resend code</button>
           </div>
         {% endif %}
-        {% if not pending %}<p class="entry-note">{% if watch %}Log in to watch Dummy Movie 1.{% else %}We’ll email you a four-digit sign-in code.{% endif %}</p>{% endif %}
+        {% if not pending %}<p class="entry-note">{% if watch %}Log in to watch {{ watch.title }}.{% else %}We’ll email you a four-digit sign-in code.{% endif %}</p>{% endif %}
       </form>
     </section>
     <div class="comparison-art">
