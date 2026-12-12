@@ -12,9 +12,11 @@
   </dl>
   <p class="mt-2 text-sm text-base-content/70">All time · USD. Unbilled includes viewing recorded before billing was connected.</p>
   <div class="mt-5 flex flex-wrap items-center gap-2">
+    {% if metro_connected %}<form data-bill-usage method="post" action="{% url 'bill_usage' %}">{% csrf_token %}<button class="btn btn-primary btn-sm min-h-11 rounded-full" type="submit">Bill eligible usage</button></form>{% endif %}
     <a href="{% url 'metronome_dashboard' %}" class="btn btn-outline btn-sm min-h-11 rounded-full">Metronome usage{% if not metro_connected %}<span class="font-normal opacity-75"> · Unlinked</span>{% endif %}</a>
     <form method="post" action="{% url 'stripe_portal' %}">{% csrf_token %}<button class="btn btn-outline btn-sm min-h-11 rounded-full" type="submit">Stripe billing portal ↗</button></form>
   </div>
+  {% if billing_feedback %}<p class="mt-2 text-sm" role="status">{{ billing_feedback }}</p>{% endif %}
     <section aria-labelledby="payment-method" class="mt-8 rounded-2xl border border-white/10 bg-base-200 p-4 sm:p-6">
       <h2 id="payment-method" class="text-xl font-bold">Payment method</h2>
       <p class="mt-2 text-sm text-base-content/75">{% if setup.verified_receipt_email %}Paid receipts go to {{ setup.verified_receipt_email }}.{% else %}To receive paid receipts, open the confirmation link in your Microflix sign-in email.{% endif %}</p>

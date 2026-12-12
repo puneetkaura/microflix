@@ -39,7 +39,7 @@ from django.views.decorators.http import require_POST
 from microflix.films.models import STAR_SCORES
 from microflix.films.models import Film
 from microflix.films.models import FilmRating
-from microflix.metronome.billing import DEMO_RATE_CENTS
+from microflix.metronome.billing import METERED_FILM_RATES
 from microflix.metronome.billing import record_increment
 from microflix.metronome.provisioning import automatic_billing
 from microflix.metronome.provisioning import provision_viewer
@@ -403,8 +403,7 @@ def _playback_ticket(film, viewer):
     if not media:
         return {"message": "The player is unavailable. Try again shortly."}, 503
     if (
-        film.slug == "solar-flare"
-        and film.cents_per_second == DEMO_RATE_CENTS
+        METERED_FILM_RATES.get(film.slug) == film.cents_per_second
         and automatic_billing()
     ):
         try:

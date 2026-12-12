@@ -4,6 +4,7 @@ from datetime import timedelta
 from email.utils import parsedate_to_datetime
 
 import requests
+import stripe
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
@@ -18,6 +19,7 @@ from django.views.decorators.http import require_POST
 
 from .billing import dashboard_url
 from .billing import enabled
+from .billing import submit_for_billing
 from .models import BillingAccount
 from .models import WebhookEvent
 
@@ -42,6 +44,22 @@ def webhook(request):
     except ValueError, OverflowError:
         return HttpResponseBadRequest()
     return WebhookEvent.accept(event)
+
+
+@never_cache
+@login_required(login_url="home")
+@require_POST
+def bill_usage(request):
+    account = BillingAccount.objects.filter(viewer=request.user).first()
+    if not account or not enabled() or not settings.METRONOME_THRESHOLD_CENTS:
+        message = "Save a test card and play a metered film to activate billing."
+    else:
+        try:
+            message = submit_for_billing(account)
+        except requests.RequestException, stripe.StripeError, ValueError, KeyError:
+            message = "Billing status is temporarily unavailable. Please check again."
+    request.session["billing_feedback"] = message
+    return redirect(reverse("viewer_profile", fragment="usage"))
 
 
 @never_cache

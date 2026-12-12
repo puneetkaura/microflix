@@ -126,3 +126,50 @@ def test_retry_and_split_demo_invoice(  # noqa: PLR0915
     watch = next(row for row in activity if row["kind"] == "watch")
     assert str(watch["billed"]) == "0.50"
     assert str(watch["unbilled"]) == "0.20"
+
+
+@pytest.mark.django_db
+def test_profile_submits_dollar_clip_and_allocates_mixed_rates(
+    client, user, demo_film, settings, monkeypatch,
+):
+    settings.METRONOME_API_TOKEN = "fixture"  # noqa: S105
+    settings.STRIPE_SECRET_KEY = "sk_test_fixture"  # noqa: S105
+    settings.METRONOME_THRESHOLD_CENTS = 1000
+    account = BillingAccount.objects.create(
+        viewer=user, customer_id=uuid4(), contract_id=uuid4(),
+        stripe_customer_id="cus_fixture",
+    )
+    ViewerCardSetup.objects.create(viewer=user, payment_method_id="pm_fixture")
+    session = ViewingSession.objects.create(
+        viewer=user, film=demo_film, rate_cents=100, usage_cents=1100,
+    )
+    billing.record_increment(session, 0)
+    api = Mock()
+    api.return_value.json.return_value = {"data": [{
+        "customer_id": str(account.customer_id),
+        "contract_id": str(account.contract_id),
+        "credit_type": {"name": "USD (cents)"}, "total": 180,
+    }]}
+    monkeypatch.setattr(billing, "api", api)
+    gateway = Mock()
+    gateway.v1.invoices.list.return_value.data = []
+    monkeypatch.setattr(billing.stripe, "StripeClient", lambda key: gateway)
+    client.force_login(user)
+    result = client.post("/profile/bill/", follow=True)
+    assert "$1.80 pending · $8.20 until your next charge" in result.content.decode()
+    assert api.call_args_list[0].args[1][0]["properties"]["seconds"] == 11  # noqa: PLR2004
+    client.post("/profile/bill/")
+    assert sum(c.args[0] == "v1/ingest" for c in api.call_args_list) == 1
+
+    cheaper = ViewingSession.objects.create(viewer=user, film=demo_film, rate_cents=10)
+    UsageIncrement.objects.create(
+        account=account, session=cheaper, first_second=1,
+        seconds=2, accepted_at=timezone.now(),
+    )
+    invoice = PaidInvoice.objects.create(
+        id="in_mixed", metronome_id=uuid4(), account=account,
+        paid_cents=1120, paid_at=timezone.now(),
+    )
+    assert billing.allocate(invoice.pk)
+    rows = invoice.invoiceusage_set.values_list("increment__session_id", "seconds")
+    assert dict(rows) == {session.pk: 11, cheaper.pk: 2}

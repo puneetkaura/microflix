@@ -1,3 +1,16 @@
+const billingForm = document.querySelector("[data-bill-usage]");
+if (billingForm) {
+  const button = billingForm.querySelector("button");
+  billingForm.addEventListener("submit", () => {
+    button.disabled = true;
+    button.textContent = "Checking billing…";
+  });
+  window.addEventListener("pageshow", () => {
+    button.disabled = false;
+    button.textContent = "Bill eligible usage";
+  });
+}
+
 const form = document.querySelector("[data-card-setup]");
 if (form) {
   const status = form.querySelector("[data-status]");

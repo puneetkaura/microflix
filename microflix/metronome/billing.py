@@ -1,6 +1,7 @@
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from decimal import Decimal
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -12,6 +13,7 @@ from django.db.models import Sum
 from django.urls import reverse
 from django.utils import timezone
 
+from microflix.stripe_billing.models import WebhookEvent as StripeEvent
 from microflix.transactional_email import paid_usage_receipt
 
 from .models import BillingAccount
@@ -19,7 +21,7 @@ from .models import InvoiceUsage
 from .models import PaidInvoice
 from .models import UsageIncrement
 
-DEMO_RATE_CENTS = 10
+METERED_FILM_RATES = {"solar-flare": 10, "dummy-movie-1": 100}
 
 
 def enabled():
@@ -70,14 +72,12 @@ def dashboard_url(account):
 
 
 def record_increment(session, previous):
-    # Only the explicitly provisioned Solar Flare demo contract is priced at 10¢.
     if (
         not enabled()
         or session.billed_seconds <= previous
-        or session.rate_cents != DEMO_RATE_CENTS
+        or not session.round_down
+        or METERED_FILM_RATES.get(session.film.slug) != session.rate_cents
     ):
-        return
-    if session.film.slug != "solar-flare" or not session.round_down:
         return
     account = BillingAccount.objects.filter(
         viewer_id=session.viewer_id,
@@ -94,10 +94,12 @@ def record_increment(session, previous):
 
 
 @transaction.atomic
-def send_usage():
+def send_usage(*, account=None):
+    pending = UsageIncrement.objects.filter(accepted_at=None)
+    if account is not None:
+        pending = pending.filter(account=account)
     increments = list(
-        UsageIncrement.objects.select_for_update(of=("self",), skip_locked=True)
-        .filter(accepted_at=None)
+        pending.select_for_update(of=("self",), skip_locked=True)
         .select_related("account", "session__film")
         .order_by("created_at")[:100],
     )
@@ -123,6 +125,92 @@ def send_usage():
     )
     UsageIncrement.objects.filter(pk__in=[row.pk for row in increments]).update(
         accepted_at=timezone.now(),
+    )
+
+
+def request_threshold_check(account, invoice_id, balance_cents):
+    contract = {
+        "customer_id": str(account.customer_id),
+        "contract_id": str(account.contract_id),
+    }
+    data = api("v2/contracts/get", contract).json()["data"]
+    threshold = data.get("spend_threshold_configuration") or {}
+    provider = data.get("customer_billing_provider_configuration") or {}
+    config = provider.get("configuration") or {}
+    gate = threshold.get("payment_gate_config") or {}
+    if (
+        not threshold.get("is_enabled")
+        or threshold.get("threshold_amount") != settings.METRONOME_THRESHOLD_CENTS
+        or data.get("rate_card_id") != settings.METRONOME_RATE_CARD_ID
+        or config.get("stripe_customer_id") != account.stripe_customer_id
+        or config.get("stripe_collection_method") != "charge_automatically"
+        or gate.get("payment_gate_type") != "STRIPE"
+        or (gate.get("stripe_config") or {}).get("payment_type") != "INVOICE"
+    ):
+        return "Automatic billing needs attention. Check the Stripe billing portal."
+    latest = (
+        UsageIncrement.objects.filter(account=account, accepted_at__isnull=False)
+        .order_by("-created_at", "-pk").values_list("pk", flat=True).first()
+    )
+    # The existing payment gate owns collection, even on repeated requests.
+    api(
+        "v2/contracts/edit",
+        {**contract, "update_spend_threshold_configuration": {
+            "threshold_amount": threshold["threshold_amount"],
+        }},
+        idempotency_key=f"microflix-threshold-{invoice_id}-{balance_cents}-{latest}",
+    )
+    return (
+        "Metronome accepted the threshold check. Your payment appears in Activity "
+        "after Stripe confirms it."
+    )
+
+
+def submit_for_billing(account):
+    """Flush this viewer's events. Their contract handles invoicing and collection."""
+    send_usage(account=account)
+    gateway = stripe.StripeClient(settings.STRIPE_SECRET_KEY).v1
+    outstanding = gateway.invoices.list(
+        {"customer": account.stripe_customer_id, "status": "open", "limit": 10},
+    )
+    for invoice in outstanding.data:
+        if invoice.livemode or not invoice.metadata.get("metronome_id"):
+            continue
+        if StripeEvent.objects.filter(
+            event_type="invoice.payment_failed",
+            payload__data__object__id=invoice.id,
+            payload__data__object__customer=account.stripe_customer_id,
+        ).exists():
+            return (
+                "Payment failed. Open the Stripe billing portal to update your card "
+                "and pay your invoice."
+            )
+        return "Your invoice is open. View its status in the Stripe billing portal."
+    invoices = api(
+        f"v1/customers/{account.customer_id}/invoices",
+        params={
+            "contract_id": str(account.contract_id), "type": "USAGE",
+            "status": "DRAFT", "sort": "date_desc", "limit": 1,
+        },
+    ).json()["data"]
+    if not invoices:
+        return "Usage submitted. Metronome is preparing your billing activity."
+    draft = invoices[0]
+    if (
+        draft["customer_id"] != str(account.customer_id)
+        or draft["contract_id"] != str(account.contract_id)
+        or draft["credit_type"]["name"] != "USD (cents)"
+    ):
+        msg = "Unexpected usage invoice"
+        raise ValueError(msg)
+    balance = Decimal(str(draft["total"])).scaleb(-2)
+    threshold = Decimal(settings.METRONOME_THRESHOLD_CENTS).scaleb(-2)
+    if balance >= threshold:
+        status = request_threshold_check(account, draft["id"], draft["total"])
+        return f"${balance:.2f} in rated usage. {status}"
+    return (
+        f"${balance:.2f} pending · ${threshold - balance:.2f} until your next charge. "
+        "Recent viewing and payments can take a moment to appear."
     )
 
 
@@ -167,11 +255,8 @@ def allocate(invoice_id):
     BillingAccount.objects.select_for_update().get(pk=invoice.account_id)
     if invoice.invoiceusage_set.exists():
         return True
-    # This single-film demo contract is USD, tax-free, 10 cents per whole second.
     # Defer allocation if payment and ingestion webhooks arrive out of order.
-    if invoice.paid_cents % DEMO_RATE_CENTS:
-        return False
-    remaining = invoice.paid_cents // DEMO_RATE_CENTS
+    remaining = invoice.paid_cents
     lines = []
     increments = (
         UsageIncrement.objects.filter(
@@ -179,14 +264,19 @@ def allocate(invoice_id):
             accepted_at__isnull=False,
             created_at__lte=invoice.paid_at + timedelta(seconds=1),
         )
+        .select_related("session")
         .annotate(used=Sum("invoiceusage__seconds"))
         .order_by("created_at", "pk")
     )
     for row in increments:
-        take = min(remaining, row.seconds - (row.used or 0))
+        rate = row.session.rate_cents
+        available = row.seconds - (row.used or 0)
+        if available and remaining < rate:
+            return False
+        take = min(remaining // rate, available)
         if take > 0:
             lines.append(InvoiceUsage(invoice=invoice, increment=row, seconds=take))
-            remaining -= take
+            remaining -= take * rate
         if remaining == 0:
             InvoiceUsage.objects.bulk_create(lines)
             return True

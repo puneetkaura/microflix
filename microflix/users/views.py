@@ -89,6 +89,7 @@ def viewer_profile(request):
             "viewing_threshold": viewing_threshold(),
             "endpoint": reverse("viewer_card_setup"),
             "name_form": form, "saved": request.GET.get("saved") == "1",
+            "billing_feedback": request.session.pop("billing_feedback", ""),
             **usage_context(request.user, request.GET.get("page")),
         },
     )

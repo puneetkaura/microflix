@@ -40,7 +40,7 @@
           <div class="catalog-price-row">
             <div id="rate-{{ film.pk }}">
               {% if film.cents_per_second %}
-                <p class="catalog-price">{{ film.cents_per_second }}¢ <span>/ sec</span></p>
+                <p class="catalog-price">{{ film.rate_label }} <span>/ sec</span></p>
                 {% if film.duration_seconds %}<p class="catalog-full-price">${{ film.full_watch_price|floatformat:2 }} for the full clip</p>{% endif %}
               {% else %}<p class="catalog-price free-price">Free</p>{% endif %}
             </div>

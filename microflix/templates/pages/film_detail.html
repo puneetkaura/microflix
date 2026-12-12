@@ -14,7 +14,7 @@
     <p class="film-meta">{{ film.duration }}{% if film.source_credit %} · {{ film.source_credit }}{% endif %}</p>
     <div class="screen" id="screen" {% if start_player %}data-start-player{% endif %}>
       {% if film.poster %}<img class="film-cover" src="{{ film.poster }}" alt="" />{% endif %}
-      <button type="button" class="play-overlay btn btn-primary rounded-full" data-play>Play {{ film.title }} · {% if film.cents_per_second %}{{ film.cents_per_second }}¢/sec{% else %}Free{% endif %}</button>
+      <button type="button" class="play-overlay btn btn-primary rounded-full" data-play>Play {{ film.title }} · {% if film.cents_per_second %}{{ film.rate_label }}/sec{% else %}Free{% endif %}</button>
     </div>
     <dialog class="watch-receipt" id="watch-receipt" aria-labelledby="receipt-title"{% if receipt %} data-settled{% endif %}>
       <h2 id="receipt-title">Viewing receipt</h2>

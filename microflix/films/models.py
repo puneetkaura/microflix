@@ -106,6 +106,12 @@ class Film(models.Model):
         return self.cover_url
 
     @property
+    def rate_label(self):
+        if self.cents_per_second >= 100:  # noqa: PLR2004
+            return f"${Decimal(self.cents_per_second).scaleb(-2):.2f}"
+        return f"{self.cents_per_second}¢"
+
+    @property
     def full_watch_price(self):
         return Decimal(self.duration_seconds * self.cents_per_second).scaleb(-2)
 
