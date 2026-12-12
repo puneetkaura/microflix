@@ -102,6 +102,7 @@ LOCAL_APPS = [
 # https://docs.djangoproject.com/en/dev/ref/settings/#installed-apps
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
+STRIPE_CARD_DEMO_EMAIL = env("STRIPE_CARD_DEMO_EMAIL", default="puneet.kaura@gmail.com")
 STRIPE_PUBLISHABLE_KEY = env("STRIPE_PUBLISHABLE_KEY", default="")
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
 MUX_PLAYBACK_ID = env("MUX_PLAYBACK_ID", default="")

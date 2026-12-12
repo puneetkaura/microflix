@@ -21,5 +21,12 @@
         {% if saved %}<p class="save-notice" role="status">✓ Name saved</p>{% endif %}
       </div>
     </header>
+    {% if request.user.viewercardsetup %}
+      <section class="mt-6">
+        <h2 class="text-xl font-semibold">Payment method</h2>
+        {% if request.user.viewercardsetup.payment_method_id %}<p>Test card saved</p>
+        {% else %}<a class="link" href="{% url 'viewer_card_setup' %}">Add a test card</a>{% endif %}
+      </section>
+    {% endif %}
   </main>
 {% endblock viewer_content %}

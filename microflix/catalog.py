@@ -36,6 +36,9 @@ from microflix.films.models import STAR_SCORES
 from microflix.films.models import Film
 from microflix.films.models import FilmRating
 from microflix.playback import player_url
+from microflix.stripe_billing.card_setup import enrollment
+from microflix.stripe_billing.card_setup import needs_card
+from microflix.stripe_billing.card_setup import setup_url
 from microflix.stripe_billing.models import ViewingSession
 from microflix.users.models import ViewerLoginChallenge
 
@@ -120,6 +123,7 @@ def _verify(request, challenge):
         challenge.delete()
         return "This demo sign-in is unavailable."
 
+    enrollment(viewer, challenge.email)
     challenge.delete()
     request.session.pop("viewer_challenge", None)
     login(request, viewer, backend="django.contrib.auth.backends.ModelBackend")
@@ -137,13 +141,19 @@ def _pending_challenge(request):
     return challenges.filter(pk=pending_id).first()
 
 
+def after_login(viewer, watch):
+    if needs_card(viewer):
+        return redirect(setup_url(watch))
+    return redirect("film_detail", slug=watch.slug) if watch else redirect("browse")
+
+
 @never_cache
 @require_http_methods(["GET", "POST"])
 def home(request):
     watch = _selected_film(request.GET.get("watch"))
     home_url = reverse("home", query={"watch": watch.slug} if watch else None)
     if request.user.is_authenticated:
-        return redirect("film_detail", slug=watch.slug) if watch else redirect("browse")
+        return after_login(request.user, watch)
 
     challenge = _pending_challenge(request)
     email = challenge.email if challenge else ""
@@ -158,11 +168,7 @@ def home(request):
         if action == "verify" and challenge:
             error = _verify(request, challenge)
             if not error:
-                return (
-                    redirect("film_detail", slug=watch.slug)
-                    if watch
-                    else redirect("browse")
-                )
+                return after_login(request.user, watch)
         elif action == "send":
             email = challenge.email if challenge else request.POST.get("email", "")
             error = _send_code(request, email, challenge)
@@ -213,12 +219,19 @@ def browse(request):
         films = films.annotate(
             viewer_score=Max("ratings__score", filter=Q(ratings__viewer=request.user)),
         )
+    genre = request.GET.get("genre")
+    active_genre = genre if genre in Film.Genre.values else ""
     return render(
         request,
         "pages/browse.html",
         {
             "films": films,
             "star_scores": STAR_SCORES,
+            "genres": Film.Genre.choices,
+            "active_genre": active_genre,
+            "genre_has_films": any(
+                not active_genre or film.genre == active_genre for film in films
+            ),
             "selected": _selected_film(request.GET.get("play")),
         },
     )
@@ -268,6 +281,12 @@ def film_detail(request, slug):
     film = get_object_or_404(Film, published=True, slug=slug)
     if not request.user.is_authenticated:
         return redirect(reverse("home", query={"watch": film.slug}))
+    if (
+        film.cents_per_second
+        and not request.GET.get("receipt")
+        and needs_card(request.user)
+    ):
+        return redirect(setup_url(film))
     context = {"film": film}
     if receipt_id := request.GET.get("receipt"):
         try:
@@ -299,6 +318,8 @@ def film_detail(request, slug):
 @require_POST
 def playback(request, slug):
     film = get_object_or_404(Film, published=True, slug=slug)
+    if film.cents_per_second and needs_card(request.user):
+        return redirect(setup_url(film))
     payload, status = _playback_ticket(film, request.user)
     return JsonResponse(payload, status=status)
 
@@ -312,7 +333,9 @@ def _playback_ticket(film, viewer):
     if not url:
         return {"message": "The player is unavailable. Try again shortly."}, 503
     session = ViewingSession.objects.create(
-        viewer=viewer, film=film, rate_cents=film.cents_per_second,
+        viewer=viewer,
+        film=film,
+        rate_cents=film.cents_per_second,
     )
     return (
         {

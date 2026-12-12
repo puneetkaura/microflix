@@ -10,14 +10,15 @@ admin.site.register(Category)
 class FilmAdmin(admin.ModelAdmin):
     list_display = (
         "title",
+        "genre",
         "uploader",
         "is_trending",
         "published",
         "cents_per_second",
         "base_rating",
     )
-    list_filter = ("is_trending", "categories", "published")
-    list_editable = ("is_trending",)
+    list_filter = ("genre", "is_trending", "categories", "published")
+    list_editable = ("genre", "is_trending")
     filter_horizontal = ("categories",)
     readonly_fields = ("uploader",)
     prepopulated_fields = {"slug": ("title",)}

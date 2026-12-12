@@ -26,6 +26,13 @@ class Category(models.Model):
 
 
 class Film(models.Model):
+    class Genre(models.TextChoices):
+        ADVENTURE = "adventure", "Adventure"
+        NATURE = "nature", "Nature"
+        SCI_FI = "sci-fi", "Sci-fi"
+
+    genre = models.CharField(max_length=12, choices=Genre, default=Genre.ADVENTURE)
+
     base_rating = models.DecimalField(
         max_digits=2,
         decimal_places=1,

@@ -233,3 +233,8 @@
   .viewer-bar .viewer-nav { width: 100%; justify-content: flex-start; }
   .viewer-nav [data-logout] { margin-left: auto; }
 }
+
+.genre-picker { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: 1.1rem; }
+.genre-picker .btn { padding-inline: .8rem; min-height: 44px; color: #ddd; background: #242428; border-color: #48484c; }
+.genre-picker [aria-current] { color: #171717; background: #fff; border-color: #fff; }
+.catalog-grid .film-card[hidden] { display: none; }

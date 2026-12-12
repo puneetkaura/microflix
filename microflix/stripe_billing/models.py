@@ -43,3 +43,21 @@ class ViewingSession(models.Model):
             self.billable_ms += delta_ms
             self.usage_cents = ((self.billable_ms + 999) // 1000) * self.rate_cents
         self.save(update_fields=["counted_ms", "billable_ms", "usage_cents"])
+
+
+class ViewerCardSetup(models.Model):
+    """One replayable sandbox card setup per participating viewer."""
+
+    viewer = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    generation = models.UUIDField(default=uuid.uuid4, editable=False)
+    setup_intent_id = models.CharField(max_length=255, blank=True, editable=False)
+    payment_method_id = models.CharField(max_length=255, blank=True, editable=False)
+
+    def __str__(self):
+        return f"Sandbox viewer {self.viewer_id}"
+
+    def reset(self):
+        self.generation = uuid.uuid4()
+        self.setup_intent_id = ""
+        self.payment_method_id = ""
+        self.save(update_fields=["generation", "setup_intent_id", "payment_method_id"])

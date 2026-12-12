@@ -1,4 +1,30 @@
 const grid = document.querySelector("[data-ratings-url]");
+const genres = document.querySelector(".genre-picker");
+function filterByGenre() {
+  const value = new URL(location.href).searchParams.get("genre") || "";
+  const links = Array.from(genres.querySelectorAll("a"));
+  const active = links.find(link => link.dataset.genre === value) || links[0];
+  for (const link of links) {
+    if (link === active) link.setAttribute("aria-current", "true");
+    else link.removeAttribute("aria-current");
+  }
+  let visible = 0;
+  for (const card of grid.querySelectorAll("[data-film]")) {
+    card.hidden = Boolean(active.dataset.genre && card.dataset.genre !== active.dataset.genre);
+    if (!card.hidden) visible++;
+  }
+  document.querySelector("[data-genre-empty]").hidden = visible !== 0;
+}
+genres.addEventListener("click", event => {
+  const link = event.target.closest("a");
+  if (!link || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+  event.preventDefault();
+  if (link.href !== location.href) history.pushState(null, "", link.href);
+  filterByGenre();
+});
+window.addEventListener("popstate", filterByGenre);
+filterByGenre();
+
 let revision = 0;
 
 async function refreshScores() {

@@ -1,10 +1,13 @@
 from http import HTTPStatus
+from unittest.mock import Mock
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core import mail
 
 from microflix.films.models import Film
+from microflix.stripe_billing.card_setup import accept_card
+from microflix.stripe_billing.models import ViewerCardSetup
 
 pytestmark = pytest.mark.django_db
 
@@ -16,10 +19,13 @@ def test_viewer_login_and_logout(client):
     assert "1234" in mail.outbox[0].body
 
     client.post("/", {"action": "verify", "code": "0000"})
-    assert not client.get("/browse/").wsgi_request.user.is_authenticated
+    guest_browse = client.get("/browse/")
+    assert not guest_browse.wsgi_request.user.is_authenticated
+    assert b"How Microflix works" in guest_browse.content
     response = client.post("/", {"action": "verify", "code": "1234"}, follow=True)
     assert response.wsgi_request.path == "/browse/"
     assert response.wsgi_request.user.is_authenticated
+    assert b"How Microflix works" not in response.content
 
     client.post("/logout/")
     assert not client.get("/browse/").wsgi_request.user.is_authenticated
@@ -58,6 +64,49 @@ def test_guest_returns_to_selected_film(client, demo_film, monkeypatch):
     response = client.post(login_url, {"action": "verify", "code": "1234"}, follow=True)
     assert response.wsgi_request.path == film
     monkeypatch.setattr(
-        "microflix.catalog.player_url", lambda **kwargs: "https://example.org/player",
+        "microflix.catalog.player_url",
+        lambda **kwargs: "https://example.org/player",
     )
     assert client.post(f"{film}play/").status_code == HTTPStatus.OK
+
+
+def test_reset_repeats_card_setup_and_ignores_previous_intent(
+    client, settings, monkeypatch,
+):
+
+    settings.STRIPE_SECRET_KEY = "sk_test_fixture"  # noqa: S105
+    staff = get_user_model().objects.create_superuser(
+        "puneet", settings.STRIPE_CARD_DEMO_EMAIL,
+    )
+    client.post("/", {"action": "send", "email": staff.email})
+    login = client.post("/", {"action": "verify", "code": "1234"})
+    assert login.url == "/profile/card/"
+    setup = ViewerCardSetup.objects.get()
+    assert setup.viewer != staff
+    assert b"Use test Visa" in client.get(login.url).content
+    provider = Mock()
+    monkeypatch.setattr(
+        "microflix.stripe_billing.card_setup.stripe.StripeClient", lambda key: provider,
+    )
+    api = provider.v1
+    api.customers.create.return_value.id = "cus_rehearsal"
+    api.setup_intents.create.return_value.id = "seti_rehearsal"
+    api.setup_intents.create.return_value.status = "requires_payment_method"
+    confirmed = {
+        "livemode": False,
+        "status": "succeeded",
+        "id": "seti_rehearsal",
+        "customer": "cus_rehearsal",
+        "payment_method": "pm_rehearsal",
+    }
+    api.setup_intents.confirm.return_value.to_dict.return_value = confirmed
+    fields = {"generation": str(setup.generation), "action": "test_visa"}
+    assert client.post(login.url, fields).json()["next"] == "/browse/"
+    assert client.post(login.url, fields).json()["next"] == "/browse/"
+    api.setup_intents.confirm.assert_called_once()
+    setup.refresh_from_db()
+    assert setup.payment_method_id == "pm_rehearsal"
+    setup.reset()
+    assert not accept_card(confirmed)
+    assert client.post(login.url, fields).status_code == HTTPStatus.CONFLICT
+    assert client.get("/").url == login.url

@@ -7,6 +7,7 @@ from django.http import HttpResponseBadRequest
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from .card_setup import accept_card
 from .models import WebhookEvent
 
 
@@ -33,4 +34,9 @@ def webhook(request):
         or event.get("livemode") is not False
     ):
         return HttpResponseBadRequest()
+    if event.get("type", "").startswith("setup_intent."):
+        intent = event.get("data", {}).get("object", {})
+        intent.pop("client_secret", None)
+        if event["type"] == "setup_intent.succeeded" and event.get("id"):
+            accept_card(intent)
     return WebhookEvent.accept(event)
