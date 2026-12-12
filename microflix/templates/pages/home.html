@@ -1,31 +1,27 @@
 {% extends "pages/viewer_base.html" %}
 {% load static %}
+{% block title %}Microflix — Pay by the second{% endblock title %}
 {% block javascript %}<script defer src="{% static 'js/viewer-login.js' %}"></script>{% endblock javascript %}
-{% block surface %}entrance{% endblock surface %}
-{% block backdrop %}
-    <picture class="still" aria-hidden="true">
-      <source media="(max-width: 680px)" srcset="{% static 'images/films/spring.webp' %}" />
-      <img src="{% static 'images/films/spring-wide.webp' %}" alt="" fetchpriority="high" />
-    </picture>
-{% endblock backdrop %}
-{% block viewer_content %}
-    <main class="welcome" aria-labelledby="headline">
-      <h1 id="headline">Microflix.<br />Kill the <span class="crossed-sub">video sub</span>.</h1>
-      <p class="intro">Each movie has its own rate. Billed by the second. Zero subscriptions.</p>
+{% block body %}
+  <main class="viewer entrance" data-theme="night" aria-labelledby="headline">
+    <section class="welcome">
+      <p class="entry-brand">Microflix</p>
+      <h1 id="headline">Watch movies.<br />Pay by the second.</h1>
+      <p class="intro">No subscriptions. Each title has its own rate. First 1,000 seconds free at launch. Pay only for what you watch. Stop anytime.</p>
       <form class="entry" method="post" action="{% url 'home' %}">
         {% csrf_token %}
         {% if pending %}
           <label for="code">Enter your 4-digit code</label>
           <p class="address" id="sent">Sent to {{ email }}</p>
-          <div class="fields flex gap-2">
-            <input class="input input-lg w-full min-w-0 flex-1" id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" required autofocus aria-describedby="sent{% if error %} error{% endif %}" />
-            <button class="primary btn btn-primary btn-lg rounded-full px-6" name="action" value="verify">Log in</button>
+          <div class="fields">
+            <input class="input" id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" required autofocus aria-describedby="sent{% if error %} error{% endif %}" />
+            <button class="primary btn btn-primary" name="action" value="verify">Log in</button>
           </div>
         {% else %}
-          <label for="email">Email address</label>
-          <div class="fields flex gap-2">
-            <input class="input input-lg w-full min-w-0 flex-1" id="email" name="email" type="email" value="{{ email }}" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required {% if error %}aria-describedby="error"{% endif %} />
-            <button class="primary btn btn-primary btn-lg rounded-full px-6" name="action" value="send">Log in with email</button>
+          <label class="sr-only" for="email">Email address</label>
+          <div class="fields">
+            <input class="input" id="email" name="email" type="email" value="{{ email }}" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required {% if error %}aria-describedby="error"{% endif %} />
+            <button class="primary btn btn-primary" name="action" value="send">Get started</button>
           </div>
         {% endif %}
         <p id="error" role="alert" {% if not error %}hidden{% endif %}>{{ error }}</p>
@@ -35,7 +31,12 @@
             <button class="btn btn-ghost btn-sm rounded-full min-h-11" name="action" value="send" formnovalidate>Resend code</button>
           </div>
         {% endif %}
+        {% if not pending %}<p class="entry-note">Enter your email to get a sign-in code and start watching.</p>{% endif %}
       </form>
-    </main>
-    <footer>Film still from <a href="https://studio.blender.org/films/spring/">Spring · Blender Studio</a></footer>
-{% endblock viewer_content %}
+    </section>
+    <div class="comparison-art">
+      <img src="{% static 'images/home/subscriptions-vs-seconds.jpg' %}" width="1280" height="720"
+           alt="Subscriptions vs seconds. Monthly subscription fees compared with a three-cent Microflix viewing." />
+    </div>
+  </main>
+{% endblock body %}
