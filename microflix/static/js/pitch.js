@@ -1,5 +1,5 @@
 const slides = Array.from(document.querySelectorAll(".slide"));
-const labels = ["The premise", "The viewer", "The creator", "The billing demo"];
+const labels = ["The premise", "Consumers", "The creator", "The billing demo"];
 const nav = document.querySelector(".controls");
 const previous = nav.querySelector("[data-prev]");
 const next = nav.querySelector("[data-next]");

@@ -49,6 +49,7 @@
   <section class="slide" id="viewers" aria-labelledby="viewers-title">
     <div class="split">
       <div>
+        <p class="section-note">Business case for consumers</p>
         <h2 id="viewers-title">A month’s bill <br>for one film?</h2>
         <dl class="cases">
           <dt>The one-film fan</dt><dd>Pick a title. Skip the month-long commitment.</dd>
@@ -83,16 +84,16 @@
 
   <section class="slide" id="billing" aria-labelledby="billing-title">
     <div class="billing-layout">
-      <h2 id="billing-title">Follow eleven seconds.</h2>
-      <p class="lead">One sandbox viewing, from play to payment.</p>
+      <h2 id="billing-title">One hour. One cent.</h2>
+      <p class="lead">At 1¢ per hour, one more hour takes a $9.99 balance to $10.</p>
       <ol class="flow">
-        <li><b>$0</b><strong>Save a card</strong><span>Stripe Elements + SetupIntents</span></li>
-        <li><b>11.9 s</b><strong>Watch a film</strong><span>Mux Player → Django usage events</span></li>
-        <li><b>11 × $1</b><strong>Price the watch</strong><span>Django rounds down. Metronome prices each whole second.</span></li>
-        <li><b>$11.00</b><strong>Collect payment</strong><span>Metronome’s $10 threshold triggers Stripe Invoicing.</span></li>
+        <li><b>$9.99</b><strong>Prior usage</strong><span>Earlier viewing is still unbilled.</span></li>
+        <li><b>1 hour</b><strong>Press play</strong><span>Mux Player records 3,600 seconds of viewing.</span></li>
+        <li><b>+1¢</b><strong>Price this watch</strong><span>Metronome adds one cent to the viewer’s bill.</span></li>
+        <li><b>$10.00</b><strong>Charge the card</strong><span>Stripe collects the accumulated usage in one payment.</span></li>
       </ol>
-      <p class="receipt-line"><strong>Paid ✓</strong> A verified Stripe webhook triggers the itemized email receipt.</p>
-      <a class="demo-link btn" href="{% url 'browse' %}">Open the live demo <span aria-hidden="true">↗</span></a>
+      <p class="receipt-line">After Stripe confirms payment, the viewer gets an itemized receipt.</p>
+      <a class="demo-link btn" href="{% url 'browse' %}">Try the accelerated sandbox demo <span aria-hidden="true">↗</span></a>
     </div>
   </section>
 
