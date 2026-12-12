@@ -19,20 +19,26 @@ from .models import ViewerCardSetup
 
 
 def enrollment(viewer, email):
-    if email.casefold() == settings.STRIPE_CARD_DEMO_EMAIL.casefold():
-        ViewerCardSetup.objects.update_or_create(
-            viewer=viewer, defaults={"required_for_playback": True},
-        )
+    setup, created = ViewerCardSetup.objects.select_for_update().get_or_create(
+        viewer=viewer,
+    )
+    if not created and email.casefold() == settings.STRIPE_CARD_DEMO_EMAIL.casefold():
+        setup.reset()
 
 
-def needs_card(viewer):
-    return ViewerCardSetup.objects.filter(
-        viewer=viewer, payment_method_id="", required_for_playback=True,
-    ).exists()
+def needs_card(request):
+    return request.session.get("confirm_viewing_card", False) or not (
+        ViewerCardSetup.objects.filter(
+            viewer=request.user, payment_method_id__startswith="pm_",
+        ).exists()
+    )
 
 
-def setup_url(film=None):
-    return reverse("viewer_card_setup", query={"watch": film.slug} if film else None)
+def setup_url(film=None, *, usage=False):
+    query = {"watch": film.slug} if film else {}
+    if usage:
+        query["next"] = reverse("viewer_usage")
+    return reverse("viewer_card_setup", query=query)
 
 
 def accept_card(intent):
@@ -102,7 +108,7 @@ def card_setup(request):
             return JsonResponse({"error": "Refresh to start card setup."}, status=400)
         setup, _ = setups.select_for_update().get_or_create(
             viewer=request.user,
-            defaults={"generation": generation, "required_for_playback": False},
+            defaults={"generation": generation},
         )
     else:
         setup = setups.filter(viewer=request.user).first()
@@ -111,6 +117,9 @@ def card_setup(request):
     destination = (
         reverse("film_detail", args=[film.slug]) if film else reverse("browse")
     )
+    usage = request.GET.get("next") == reverse("viewer_usage")
+    if usage:
+        destination = reverse("viewer_usage")
     if request.method == "GET":
         return render(
             request,
@@ -119,11 +128,21 @@ def card_setup(request):
                 "setup": setup,
                 "generation": setup.generation if setup else uuid4(),
                 "destination": destination,
-                "endpoint": setup_url(film),
+                "endpoint": setup_url(film, usage=usage),
                 "public_key": settings.STRIPE_PUBLISHABLE_KEY,
             },
         )
-    return save_card(request.POST, setup, destination)
+    if request.POST.get("action") == "continue":
+        if str(setup.generation) == str(generation) and setup.payment_method_id:
+            request.session.pop("confirm_viewing_card", None)
+            return redirect(destination)
+        return redirect(setup_url(film, usage=usage))
+    response = save_card(request.POST, setup, destination)
+    if response.status_code == HTTPStatus.OK and ViewerCardSetup.objects.filter(
+        pk=setup.pk, generation=generation, payment_method_id__startswith="pm_",
+    ).exists():
+        request.session.pop("confirm_viewing_card", None)
+    return response
 
 
 def save_card(fields, setup, destination):

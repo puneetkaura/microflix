@@ -23,12 +23,26 @@ def test_viewer_login_and_logout(client):
     assert not guest_browse.wsgi_request.user.is_authenticated
     assert b"How Microflix works" in guest_browse.content
     response = client.post("/", {"action": "verify", "code": "1234"}, follow=True)
-    assert response.wsgi_request.path == "/browse/"
+    assert response.wsgi_request.path == "/profile/card/"
+    assert client.get("/browse/").url == "/profile/card/"
     assert response.wsgi_request.user.is_authenticated
     assert b"How Microflix works" not in response.content
 
     client.post("/logout/")
     assert not client.get("/browse/").wsgi_request.user.is_authenticated
+
+    setup = ViewerCardSetup.objects.get()
+    setup.payment_method_id = "pm_previously_saved"
+    setup.save()
+    client.post("/", {"action": "send", "email": email})
+    response = client.post("/", {"action": "verify", "code": "1234"}, follow=True)
+    assert b"Continue with saved card" in response.content
+    assert client.get("/browse/").url == "/profile/card/"
+    response = client.post(
+        "/profile/card/", {"action": "continue", "generation": setup.generation},
+    )
+    assert response.url == "/browse/"
+    assert client.get(response.url).status_code == HTTPStatus.OK
 
 
 def test_demo_code_cannot_sign_in_as_admin(client):
@@ -62,7 +76,17 @@ def test_guest_returns_to_selected_film(client, demo_film, monkeypatch):
     assert client.post(f"{film}play/").status_code == HTTPStatus.FOUND
     client.post(login_url, {"action": "send", "email": "film@example.org"})
     response = client.post(login_url, {"action": "verify", "code": "1234"}, follow=True)
-    assert response.wsgi_request.path == film
+    assert response.wsgi_request.path == "/profile/card/"
+    assert response.wsgi_request.GET["watch"] == second.slug
+    assert client.post(f"{film}play/").url == f"/profile/card/?watch={second.slug}"
+    setup = ViewerCardSetup.objects.get()
+    setup.payment_method_id = "pm_viewer"
+    setup.save()
+    done = client.post(
+        f"/profile/card/?watch={second.slug}",
+        {"action": "continue", "generation": setup.generation},
+    )
+    assert done.url == film
     monkeypatch.setattr(
         "microflix.catalog.playback_media",
         lambda **kwargs: {"playback_id": "fixture", "tokens": {}},
@@ -106,7 +130,13 @@ def test_reset_repeats_card_setup_and_ignores_previous_intent(
     api.setup_intents.confirm.assert_called_once()
     setup.refresh_from_db()
     assert setup.payment_method_id == "pm_rehearsal"
-    setup.reset()
+    client.post("/logout/")
+    client.post("/", {"action": "send", "email": staff.email})
+    response = client.post("/", {"action": "verify", "code": "1234"}, follow=True)
+    assert b"Add your test card" in response.content
+    setup.refresh_from_db()
+    assert not setup.payment_method_id
+    assert str(setup.generation) != fields["generation"]
     assert not accept_card(confirmed)
     assert client.post(login.url, fields).status_code == HTTPStatus.CONFLICT
     assert client.get("/").url == login.url

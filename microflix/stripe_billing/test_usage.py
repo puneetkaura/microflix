@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from microflix.users.tests.factories import UserFactory
 
+from .models import ViewerCardSetup
 from .models import ViewingSession
 
 
@@ -20,6 +21,7 @@ def test_viewing_is_metered_without_deposit_and_receipts_are_private(
         "microflix.catalog.playback_media",
         lambda **kwargs: {"playback_id": "fixture", "tokens": {}},
     )
+    ViewerCardSetup.objects.create(viewer=user, payment_method_id="pm_test")
     client.force_login(user)
     demo_film.cents_per_second = 10
     demo_film.save()

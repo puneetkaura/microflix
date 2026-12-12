@@ -1,6 +1,7 @@
 const form = document.querySelector("[data-card-setup]");
 if (form) {
   const status = form.querySelector("[data-status]");
+  const spinner = form.querySelector("[data-spinner]");
   const manual = form.querySelector('[value="manual"]');
   const actions = form.querySelector("[data-actions]");
   const next = form.querySelector("[data-continue]");
@@ -81,6 +82,7 @@ if (form) {
     event.preventDefault();
     if (form.getAttribute("aria-busy") === "true") return;
     form.setAttribute("aria-busy", "true");
+    spinner.hidden = false;
     const buttons = actions.querySelectorAll("button");
     buttons.forEach(button => button.disabled = true);
     status.className = "text-sm font-medium text-base-content/80";
@@ -103,6 +105,7 @@ if (form) {
       status.className = "text-sm font-medium text-rose-300";
       status.textContent = error.message || "Couldn’t confirm the card. Try again.";
     } finally {
+      spinner.hidden = true;
       form.removeAttribute("aria-busy");
       buttons.forEach(button => button.disabled = false);
     }

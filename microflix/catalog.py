@@ -124,6 +124,7 @@ def _verify(request, challenge):
         return "This demo sign-in is unavailable."
 
     enrollment(viewer, challenge.email)
+    request.session["confirm_viewing_card"] = True
     challenge.delete()
     request.session.pop("viewer_challenge", None)
     login(request, viewer, backend="django.contrib.auth.backends.ModelBackend")
@@ -141,11 +142,11 @@ def _pending_challenge(request):
     return challenges.filter(pk=pending_id).first()
 
 
-def after_login(viewer, watch, *, usage):
+def after_login(request, watch, *, usage):
+    if needs_card(request):
+        return redirect(setup_url(watch, usage=usage))
     if usage:
         return redirect("viewer_usage")
-    if needs_card(viewer):
-        return redirect(setup_url(watch))
     return redirect("film_detail", slug=watch.slug) if watch else redirect("browse")
 
 
@@ -159,7 +160,7 @@ def home(request):
         query["watch"] = watch.slug
     home_url = reverse("home", query=query)
     if request.user.is_authenticated:
-        return after_login(request.user, watch, usage=usage)
+        return after_login(request, watch, usage=usage)
 
     challenge = _pending_challenge(request)
     email = challenge.email if challenge else ""
@@ -174,7 +175,7 @@ def home(request):
         if action == "verify" and challenge:
             error = _verify(request, challenge)
             if not error:
-                return after_login(request.user, watch, usage=usage)
+                return after_login(request, watch, usage=usage)
         elif action == "send":
             email = challenge.email if challenge else request.POST.get("email", "")
             error = _send_code(request, email, challenge)
@@ -216,6 +217,8 @@ def browse(request):
                     query={"receipt": receipt.pk},
                 ),
             )
+    if request.user.is_authenticated and needs_card(request):
+        return redirect(setup_url(_selected_film(request.GET.get("play"))))
     films = (
         Film.rated_films()
         .prefetch_related("categories")
@@ -287,11 +290,7 @@ def film_detail(request, slug):
     film = get_object_or_404(Film, published=True, slug=slug)
     if not request.user.is_authenticated:
         return redirect(reverse("home", query={"watch": film.slug}))
-    if (
-        film.cents_per_second
-        and not request.GET.get("receipt")
-        and needs_card(request.user)
-    ):
+    if not request.GET.get("receipt") and needs_card(request):
         return redirect(setup_url(film))
     context = {"film": film}
     if receipt_id := request.GET.get("receipt"):
@@ -324,7 +323,7 @@ def film_detail(request, slug):
 @require_POST
 def playback(request, slug):
     film = get_object_or_404(Film, published=True, slug=slug)
-    if film.cents_per_second and needs_card(request.user):
+    if needs_card(request):
         return redirect(setup_url(film))
     payload, status = _playback_ticket(film, request.user)
     return JsonResponse(payload, status=status)
