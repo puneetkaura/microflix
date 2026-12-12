@@ -101,7 +101,7 @@ function meterPlayback(player, ticket) {
     if (playing && !player.seeking && advance > 0 && advance <= elapsed * player.playbackRate + 250) {
       watched += advance / (player.playbackRate || 1);
     }
-    const ranges = player.played;
+    const ranges = player.media?.nativeEl?.played ?? player.played;
     if (ranges && normalSpeedOnly) {
       let unique = 0;
       for (let i = 0; i < ranges.length; i++) unique += (ranges.end(i) - ranges.start(i)) * 1000;
