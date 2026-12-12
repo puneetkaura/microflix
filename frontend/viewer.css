@@ -254,6 +254,8 @@
 .payment-wide { grid-column: 1 / -1; }
 .payment-fields label { display: block; margin-bottom: .45rem; font-weight: 550; font-size: .86rem; }
 .payment-field { min-height: 3rem; border: 1px solid #58565e; border-radius: .55rem; background: #101012; padding: .8rem; }
+.payment-example:not([hidden]) { display: block; color: #faf8f3; font: 1rem/22px Arial, sans-serif; font-variant-numeric: tabular-nums; }
+.payment-example[data-typing] { border-color: #ffc786; }
 .payment-field.StripeElement--focus { outline: 2px solid #ffc786; outline-offset: 1px; }
 .payment-field.StripeElement--invalid { border-color: #ff98a8; }
 .payment-save.btn { width: 100%; min-height: 2.9rem; border-radius: .65rem; }

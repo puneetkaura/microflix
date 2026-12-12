@@ -5,6 +5,8 @@ if (form) {
   const helper = form.querySelector("[data-test-card]");
   const next = form.querySelector("[data-continue]");
   const entry = form.querySelector("[data-entry]");
+  const fieldNote = form.querySelector("[data-field-note]");
+  const manualNote = fieldNote.textContent;
   const fields = new Map();
   let stripe;
   let ready = false;
@@ -37,7 +39,8 @@ if (form) {
   function complete(result, usedHelper) {
     if (!result.next) throw new Error("Stripe is still confirming your card. Please try again.");
     saved = true;
-    entry.hidden = true;
+    entry.hidden = !usedHelper;
+    save.hidden = true;
     helper.hidden = true;
     next.href = form.hasAttribute("data-inline") ? location.pathname + "#usage" : result.next;
     next.hidden = false;
@@ -97,13 +100,51 @@ if (form) {
     }
   }
 
+  // Secure Elements stay mounted for manual entry. Only public sandbox examples
+  // appear in these read-only slots; Stripe confirms the test Visa server-side.
+  function showExampleFields(show) {
+    fieldNote.textContent = show ? "Stripe test Visa · Sandbox details" : manualNote;
+    for (const slot of form.querySelectorAll("[data-stripe-field]")) {
+      slot.hidden = show;
+      const example = slot.nextElementSibling;
+      example.hidden = !show;
+      example.textContent = "";
+    }
+  }
+
+  async function fillTestVisa() {
+    showExampleFields(true);
+    entry.scrollIntoView({block: "nearest", behavior: "instant"});
+    const examples = [
+      ["cardNumber", "4242 4242 4242 4242"],
+      ["cardExpiry", "12 / " + String(new Date().getFullYear() + 3).slice(-2)],
+      ["cardCvc", "123"],
+    ];
+    const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (const [name, value] of examples) {
+      const field = form.querySelector(`[data-test-field="${name}"]`);
+      field.setAttribute("data-typing", "");
+      if (animate) {
+        for (const digit of value) {
+          field.textContent += digit;
+          await new Promise(resolve => setTimeout(resolve, 48));
+        }
+      } else {
+        field.textContent = value;
+      }
+      field.removeAttribute("data-typing");
+    }
+  }
+
   async function saveCard(usedHelper) {
     if (saving || saved || (!usedHelper && !ready)) return;
     saving = true;
     updateButtons();
-    message(usedHelper ? "Adding Stripe test Visa ending in 4242…" : "Saving your card with Stripe…");
+    message(usedHelper ? "Filling in the Stripe test card…" : "Saving your card with Stripe…");
     try {
       if (usedHelper) {
+        await fillTestVisa();
+        message("Saving the test Visa with Stripe…");
         complete(await request("test_visa"), true);
       } else {
         const setup = await request("start");
@@ -118,6 +159,7 @@ if (form) {
         }
       }
     } catch (error) {
+      if (usedHelper) showExampleFields(false);
       message(error.message || "Couldn’t save this card. Please try again.", "error");
     } finally {
       saving = false;

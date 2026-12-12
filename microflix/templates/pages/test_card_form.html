@@ -10,11 +10,11 @@
   <section class="card payment-sheet" aria-label="Card details">
     <div data-entry>
       <h2>Card details</h2>
-      <p class="payment-note">Use test details here. No real money moves.</p>
+      <p class="payment-note" data-field-note>Use test details here. No real money moves.</p>
       <div class="payment-fields">
-        <div class="payment-wide"><label for="card-number">Card number</label><div id="card-number" class="payment-field" data-stripe-field="cardNumber"></div></div>
-        <div><label for="card-expiry">Expiry date</label><div id="card-expiry" class="payment-field" data-stripe-field="cardExpiry"></div></div>
-        <div><label for="card-cvc">Security code</label><div id="card-cvc" class="payment-field" data-stripe-field="cardCvc"></div></div>
+        <div class="payment-wide"><label for="card-number">Card number</label><div id="card-number" class="payment-field" data-stripe-field="cardNumber"></div><span class="payment-field payment-example" data-test-field="cardNumber" hidden></span></div>
+        <div><label for="card-expiry">Expiry date</label><div id="card-expiry" class="payment-field" data-stripe-field="cardExpiry"></div><span class="payment-field payment-example" data-test-field="cardExpiry" hidden></span></div>
+        <div><label for="card-cvc">Security code</label><div id="card-cvc" class="payment-field" data-stripe-field="cardCvc"></div><span class="payment-field payment-example" data-test-field="cardCvc" hidden></span></div>
       </div>
       <button type="submit" data-save disabled class="btn btn-primary payment-save">Save card</button>
     </div>
